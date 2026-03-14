@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Message } from "@/app/page";
@@ -14,8 +14,6 @@ interface ChatPanelProps {
   onSendMessage: (text: string, options?: { useWebSearch?: boolean; attachedData?: string }) => void;
   onRollback: (messageId: string) => void;
   onClear: () => void;
-  webSearchEnabled: boolean;
-  onWebSearchChange?: (enabled: boolean) => void;
   mobileHeader?: React.ReactNode;
 }
 
@@ -25,7 +23,6 @@ export default function ChatPanel({
   onSendMessage,
   onRollback,
   onClear,
-  webSearchEnabled,
   mobileHeader,
 }: ChatPanelProps) {
   const [input, setInput] = useState("");
@@ -65,10 +62,7 @@ export default function ChatPanel({
     const data = getAttachedData();
     const prompt = input.trim() || (data ? "Create a chart from this data" : "");
     if ((prompt || data) && !isLoading) {
-      onSendMessage(prompt, {
-        useWebSearch: webSearchEnabled,
-        attachedData: data?.data,
-      });
+      onSendMessage(prompt, { attachedData: data?.data });
       setInput("");
       setAttachedData(null);
       setPastedData("");
@@ -79,19 +73,34 @@ export default function ChatPanel({
     }
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [dragging, setDragging] = useState(false);
+
+  const processFile = useCallback(async (file: File) => {
     setUploadError(null);
     setPastedData("");
-    const file = e.target.files?.[0];
-    if (!file) return;
     const result = await parseTableFile(file);
-    e.target.value = "";
     if (result.success) {
       setAttachedData({ data: result.data, name: file.name });
     } else {
       setUploadError(result.error);
     }
+  }, []);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processFile(file);
+    e.target.value = "";
   };
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) processFile(file);
+  }, [processFile]);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => { e.preventDefault(); setDragging(true); }, []);
+  const handleDragLeave = useCallback((e: React.DragEvent) => { e.preventDefault(); setDragging(false); }, []);
 
   const handlePasteChange = (text: string) => {
     setPastedData(text);
@@ -208,7 +217,14 @@ export default function ChatPanel({
 
       {/* Input Area */}
       <div className="p-4 bg-white dark:bg-surface-dark z-10 border-t border-slate-200 dark:border-border-dark">
-        <div className="relative flex items-end gap-2 bg-white dark:bg-surface-dark border border-slate-200 dark:border-border-dark rounded-2xl p-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all shadow-sm">
+        <div
+          onDrop={handleDrop}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          className={`relative flex items-end gap-2 bg-white dark:bg-surface-dark border rounded-2xl p-1.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all shadow-sm ${
+            dragging ? "border-primary ring-2 ring-primary/20 bg-primary/5 dark:bg-primary/10" : "border-slate-200 dark:border-border-dark"
+          }`}
+        >
           <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" accept={TABLE_FILE_ACCEPT} />
           <div className="relative shrink-0" ref={uploadDropdownRef}>
             <button

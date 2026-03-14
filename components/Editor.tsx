@@ -15,8 +15,6 @@ interface EditorProps {
   onRollback: (messageId: string) => void;
   onClear: () => void;
   onSelectChart: (option: string) => void;
-  webSearchEnabled: boolean;
-  onWebSearchChange: (enabled: boolean) => void;
 }
 
 type SidebarView = "chat" | "charts" | "settings";
@@ -38,8 +36,6 @@ export default function Editor({
   onRollback,
   onClear,
   onSelectChart,
-  webSearchEnabled,
-  onWebSearchChange,
 }: EditorProps) {
   const [isMobile, setIsMobile] = useState<boolean | null>(null);
   const [sidebarView, setSidebarView] = useState<SidebarView>(() => getStoredSidebarView());
@@ -119,17 +115,11 @@ export default function Editor({
               onSendMessage={onSendMessage}
               onRollback={onRollback}
               onClear={onClear}
-              webSearchEnabled={webSearchEnabled}
-              onWebSearchChange={onWebSearchChange}
               mobileHeader={
                 isMobile === true ? (
                   <div className="md:hidden p-4 pb-0 bg-background-light dark:bg-background-dark">
                     <div className="bg-white dark:bg-surface-dark rounded-2xl shadow-sm border border-gray-200 dark:border-border-dark h-[45vh] min-h-[350px] flex flex-col">
-                      <ChartPanel
-                        currentOption={currentOption}
-                        webSearchEnabled={webSearchEnabled}
-                        onWebSearchChange={onWebSearchChange}
-                      />
+                      <ChartPanel currentOption={currentOption} />
                     </div>
                   </div>
                 ) : null
@@ -137,13 +127,7 @@ export default function Editor({
             />
           </section>
           <div className="hidden md:flex flex-1 flex-col relative z-0 min-w-0">
-            {isMobile === false && (
-              <ChartPanel
-                currentOption={currentOption}
-                webSearchEnabled={webSearchEnabled}
-                onWebSearchChange={onWebSearchChange}
-              />
-            )}
+            {isMobile === false && <ChartPanel currentOption={currentOption} />}
           </div>
         </>
       )}

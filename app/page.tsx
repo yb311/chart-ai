@@ -86,16 +86,14 @@ export default function Home() {
     }
   }, [messages, currentOption, isMounted]);
 
-  const [webSearchEnabled, setWebSearchEnabled] = useState(true);
-
-  const handleSendMessage = async (text: string, options?: { useWebSearch?: boolean; attachedData?: string }) => {
+  const handleSendMessage = async (text: string, options?: { attachedData?: string }) => {
     const hasContent = text.trim() || options?.attachedData;
     if (!hasContent || isLoading) return;
 
     setHasEnteredEditor();
     setHasEnteredEditorState(true);
 
-    const useWebSearch = options?.useWebSearch ?? webSearchEnabled;
+    const useWebSearch = true;
     const displayText = text.trim() || "Create a chart from the attached data";
     const userMsg: Message = { id: uuidv4(), role: "user", text: displayText };
     setMessages((prev) => [...prev, userMsg]);
@@ -264,8 +262,6 @@ IMPORTANT: Return ONLY the JSON object. Do not include any markdown formatting l
         <Landing
           onSendMessage={handleSendMessage}
           isLoading={isLoading}
-          webSearchEnabled={webSearchEnabled}
-          onWebSearchChange={setWebSearchEnabled}
           hasApiKey={hasKey}
         />
       ) : (
@@ -277,8 +273,6 @@ IMPORTANT: Return ONLY the JSON object. Do not include any markdown formatting l
           onRollback={handleRollback}
           onClear={handleClear}
           onSelectChart={handleSelectChart}
-          webSearchEnabled={webSearchEnabled}
-          onWebSearchChange={setWebSearchEnabled}
         />
       )}
     </>

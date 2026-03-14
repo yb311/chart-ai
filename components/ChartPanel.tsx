@@ -13,11 +13,9 @@ import {
 
 interface ChartPanelProps {
   currentOption: any;
-  webSearchEnabled?: boolean;
-  onWebSearchChange?: (enabled: boolean) => void;
 }
 
-export default function ChartPanel({ currentOption, webSearchEnabled = true, onWebSearchChange }: ChartPanelProps) {
+export default function ChartPanel({ currentOption }: ChartPanelProps) {
   const sandboxRef = useRef<ChartSandboxRef>(null);
   const [viewMode, setViewMode] = useState<"preview" | "raw">("preview");
   const [isMounted, setIsMounted] = useState(false);
@@ -138,32 +136,6 @@ export default function ChartPanel({ currentOption, webSearchEnabled = true, onW
               </div>
               
               <div className="flex flex-col gap-4 sm:gap-3">
-                {/* Data Sources - Web Search */}
-                {onWebSearchChange && (
-                  <div className="flex flex-col gap-2 sm:gap-1.5">
-                    <label className="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-300">Data Sources</label>
-                    <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-background-dark border border-slate-200 dark:border-border-dark">
-                      <div className="flex items-center gap-3">
-                        <div className="flex items-center justify-center size-8 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-primary">
-                          <span className="material-symbols-outlined text-[20px]">globe</span>
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-sm font-medium text-slate-900 dark:text-white">Web Search</span>
-                          <span className="text-xs text-slate-500 dark:text-gray-400">Find live data</span>
-                        </div>
-                      </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={webSearchEnabled}
-                          onChange={(e) => onWebSearchChange(e.target.checked)}
-                          className="sr-only peer"
-                        />
-                        <div className="w-9 h-5 bg-slate-200 dark:bg-border-dark rounded-full peer peer-checked:bg-primary after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full" />
-                      </label>
-                    </div>
-                  </div>
-                )}
                 {/* Color Palette */}
                 <div className="flex flex-col gap-2 sm:gap-1.5">
                   <label className="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-300">Color Palette</label>
