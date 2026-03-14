@@ -2,62 +2,47 @@
 
 import { useRef, useState, useEffect } from "react";
 import { useTheme } from "next-themes";
-import { BarChart3, Code, Image as ImageIcon, Download, RefreshCw, Settings2, X, Loader2, AlertTriangle } from "lucide-react";
+import { BarChart3, Code, Download, RefreshCw, Settings2, X } from "lucide-react";
 import ChartSandbox, { ChartSandboxRef } from "./ChartSandbox";
+import {
+  getDefaultChartSettings,
+  COLOR_PALETTES,
+  BACKGROUND_COLORS,
+  FONT_FAMILIES,
+} from "@/lib/chartSettings";
 
 interface ChartPanelProps {
   currentOption: any;
+  webSearchEnabled?: boolean;
+  onWebSearchChange?: (enabled: boolean) => void;
 }
 
-const COLOR_PALETTES = {
-  original: [],
-  default: ['#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc'],
-  vintage: ['#d87c7c', '#919e8b', '#d7ab82', '#6e7074', '#61a0a8', '#efa18d', '#787464', '#cc7e63', '#724e58', '#4b565b'],
-  dark: ['#4992ff', '#7cffb2', '#fddd60', '#ff6e76', '#58d9f9', '#05c091', '#ff8a45', '#8d48e3', '#dd79ff'],
-  macarons: ['#2ec7c9', '#b6a2de', '#5ab1ef', '#ffb980', '#d87a80', '#8d98b3', '#e5cf0d', '#97b552', '#95706d', '#dc69aa', '#07a2a4', '#9a7fd1', '#588dd5', '#f5994e', '#c05050', '#59678c', '#c9ab00', '#7eb00a', '#6f5553', '#c14089'],
-  roma: ['#E01F54', '#001852', '#f5e8c8', '#b8d2c7', '#c6b38e', '#a4d8c2', '#f3d999', '#d3758f', '#dcc392', '#2e4783', '#82b6e9', '#ff6347', '#a092f1', '#0a915d', '#eaf889', '#6699FF', '#ff6666', '#3cb371', '#d5b158', '#38b6b6'],
-  shine: ['#c12e34', '#e6b600', '#0098d9', '#2b821d', '#005eaa', '#339ca8', '#cda819', '#32a487'],
-};
-
-const BACKGROUND_COLORS = {
-  transparent: 'transparent',
-  white: '#ffffff',
-  light: '#f3f4f6',
-  dark: '#111318',
-};
-
-const FONT_FAMILIES = {
-  sans: 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-  serif: 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif',
-  mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-};
-
-export default function ChartPanel({ currentOption }: ChartPanelProps) {
+export default function ChartPanel({ currentOption, webSearchEnabled = true, onWebSearchChange }: ChartPanelProps) {
   const sandboxRef = useRef<ChartSandboxRef>(null);
   const [viewMode, setViewMode] = useState<"preview" | "raw">("preview");
   const [isMounted, setIsMounted] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  
-  // Customization state
-  const [selectedPalette, setSelectedPalette] = useState<keyof typeof COLOR_PALETTES>('original');
-  const [selectedBg, setSelectedBg] = useState<keyof typeof BACKGROUND_COLORS>('transparent');
-  const [selectedFont, setSelectedFont] = useState<keyof typeof FONT_FAMILIES>('sans');
 
-  const { theme } = useTheme();
+  const [selectedPalette, setSelectedPalette] = useState<string>("original");
+  const [selectedBg, setSelectedBg] = useState<string>("transparent");
+  const [selectedFont, setSelectedFont] = useState<string>("sans");
+
+  const { theme, resolvedTheme } = useTheme();
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
+  useEffect(() => {
+    const s = getDefaultChartSettings();
+    setSelectedPalette(s.palette);
+    setSelectedBg(s.background);
+    setSelectedFont(s.fontFamily);
+  }, []);
+
   const handleExportPNG = () => {
     if (sandboxRef.current) {
-      sandboxRef.current.exportImage('png', selectedBg === 'transparent' ? (theme === "dark" ? "#1a1d24" : "#ffffff") : BACKGROUND_COLORS[selectedBg]);
-    }
-  };
-
-  const handleExportJPG = () => {
-    if (sandboxRef.current) {
-      sandboxRef.current.exportImage('jpeg', selectedBg === 'transparent' ? (theme === "dark" ? "#1a1d24" : "#ffffff") : BACKGROUND_COLORS[selectedBg]);
+      sandboxRef.current.exportImage('png', selectedBg === 'transparent' ? ((resolvedTheme || theme) === "dark" ? "#1e232d" : "#ffffff") : BACKGROUND_COLORS[selectedBg]);
     }
   };
 
@@ -70,7 +55,7 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
   if (!isMounted) return null;
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#f8f9fa] dark:bg-[#0a0d14] relative md:rounded-none rounded-2xl">
+    <div className="flex-1 flex flex-col h-full bg-background-light dark:bg-background-dark relative md:rounded-none rounded-2xl">
       {/* Grid Background */}
       <div className="absolute inset-0 pointer-events-none opacity-[0.03] dark:opacity-[0.05]" style={{
         backgroundSize: '40px 40px',
@@ -78,21 +63,21 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
       }}></div>
 
       {/* Chart Header */}
-      <div className="h-14 md:h-16 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between px-4 md:px-6 bg-white dark:bg-[#111318] z-30 shrink-0 relative md:rounded-none rounded-t-2xl">
+      <div className="h-14 md:h-16 border-b border-slate-200 dark:border-border-dark flex items-center justify-between px-4 md:px-6 bg-white dark:bg-surface-dark z-30 shrink-0 relative md:rounded-none rounded-t-2xl">
         <div className="flex-1 min-w-0 mr-2 md:mr-4">
-          <h1 className="text-[#111318] dark:text-white font-bold text-sm md:text-lg leading-tight truncate">{currentOption?.title?.text || "Chart Analysis"}</h1>
+          <h1 className="text-slate-900 dark:text-white font-bold text-sm md:text-lg leading-tight truncate">{currentOption?.title?.text || "Chart Analysis"}</h1>
           <p className="text-[10px] md:text-xs text-gray-500 hidden sm:block truncate">Generated by ChartAI</p>
         </div>
 
         <div className="flex items-center gap-2 md:gap-4 shrink-0">
           {/* View Toggle */}
-          <div className="flex bg-gray-100 dark:bg-[#1a1d24] p-1 rounded-lg border border-gray-200 dark:border-gray-800">
+          <div className="flex bg-slate-100 dark:bg-surface-dark p-1 rounded-lg border border-slate-200 dark:border-border-dark">
             <button
               onClick={() => setViewMode("preview")}
               className={`px-2 md:px-3 py-1 md:py-1.5 rounded text-[11px] md:text-xs font-medium flex items-center gap-1 transition-all ${
                 viewMode === "preview"
-                  ? "bg-white dark:bg-[#282e39] text-[#111318] dark:text-white shadow-sm"
-                  : "text-gray-500 hover:text-[#111318] dark:hover:text-white"
+                  ? "bg-white dark:bg-border-dark text-slate-900 dark:text-white shadow-sm"
+                  : "text-gray-500 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               <BarChart3 size={14} />
@@ -102,8 +87,8 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
               onClick={() => setViewMode("raw")}
               className={`px-2 md:px-3 py-1 md:py-1.5 rounded text-[11px] md:text-xs font-medium flex items-center gap-1 transition-all ${
                 viewMode === "raw"
-                  ? "bg-white dark:bg-[#282e39] text-[#111318] dark:text-white shadow-sm"
-                  : "text-gray-500 hover:text-[#111318] dark:hover:text-white"
+                  ? "bg-white dark:bg-border-dark text-slate-900 dark:text-white shadow-sm"
+                  : "text-gray-500 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               <Code size={14} />
@@ -111,7 +96,7 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
             </button>
           </div>
 
-          <div className="hidden sm:block h-6 w-px bg-gray-200 dark:bg-gray-800 shrink-0"></div>
+          <div className="hidden sm:block h-6 w-px bg-slate-200 dark:bg-border-dark shrink-0"></div>
 
           {/* Export Buttons */}
           <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
@@ -119,23 +104,16 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
               onClick={() => setShowSettings(!showSettings)}
               className={`flex items-center justify-center w-7 h-7 md:w-8 md:h-8 rounded-lg transition-all ${
                 showSettings 
-                  ? "bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white" 
-                  : "bg-white dark:bg-[#1a1d24] border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                  ? "bg-slate-200 dark:bg-gray-700 text-slate-900 dark:text-white" 
+                  : "bg-white dark:bg-surface-dark border border-slate-200 dark:border-border-dark text-gray-700 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-border-dark"
               }`}
               title="Customize Chart"
             >
               <Settings2 size={14} />
             </button>
             <button
-              onClick={handleExportJPG}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#1a1d24] border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all shadow-sm shrink-0"
-            >
-              <ImageIcon size={14} />
-              <span className="whitespace-nowrap">Export JPG</span>
-            </button>
-            <button
               onClick={handleExportPNG}
-              className="flex items-center gap-1 md:gap-1.5 px-2 md:px-3 py-1 md:py-1.5 bg-[#1d4ed8] hover:bg-blue-700 text-white rounded-lg text-[11px] md:text-xs font-medium transition-all shadow-sm shadow-blue-600/20 shrink-0"
+              className="flex items-center gap-1 md:gap-1.5 px-2 md:px-3 py-1 md:py-1.5 bg-primary hover:bg-primary-hover text-white rounded-lg text-[11px] md:text-xs font-medium transition-all shadow-sm shadow-primary/20 shrink-0"
             >
               <Download size={14} />
               <span className="hidden sm:inline whitespace-nowrap">Export</span>
@@ -151,22 +129,48 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
               className="fixed inset-0 bg-black/20 dark:bg-black/40 z-40 sm:hidden"
               onClick={() => setShowSettings(false)}
             />
-            <div className="fixed inset-x-0 bottom-0 z-50 sm:absolute sm:inset-auto sm:top-full sm:right-4 md:right-6 sm:mt-2 w-full sm:w-64 bg-white dark:bg-[#1a1d24] border-t sm:border border-gray-200 dark:border-gray-800 rounded-t-3xl sm:rounded-xl shadow-2xl sm:shadow-xl p-6 sm:p-4 flex flex-col gap-5 sm:gap-4 animate-in slide-in-from-bottom-8 sm:slide-in-from-top-2 duration-200">
+            <div className="fixed inset-x-0 bottom-0 z-50 sm:absolute sm:inset-auto sm:top-full sm:right-4 md:right-6 sm:mt-2 w-full sm:w-64 bg-white dark:bg-surface-dark border-t sm:border border-slate-200 dark:border-border-dark rounded-t-3xl sm:rounded-xl shadow-2xl sm:shadow-xl p-6 sm:p-4 flex flex-col gap-5 sm:gap-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-base sm:text-sm font-semibold text-gray-900 dark:text-white">Customize Chart</h3>
-                <button onClick={() => setShowSettings(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 bg-gray-100 dark:bg-gray-800 sm:bg-transparent p-1.5 sm:p-0 rounded-full sm:rounded-none">
+                <h3 className="text-base sm:text-sm font-semibold text-slate-900 dark:text-white">Customize Chart</h3>
+                <button onClick={() => setShowSettings(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 bg-slate-100 dark:bg-border-dark sm:bg-transparent p-1.5 sm:p-0 rounded-full sm:rounded-none">
                   <X size={16} />
                 </button>
               </div>
               
               <div className="flex flex-col gap-4 sm:gap-3">
+                {/* Data Sources - Web Search */}
+                {onWebSearchChange && (
+                  <div className="flex flex-col gap-2 sm:gap-1.5">
+                    <label className="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-300">Data Sources</label>
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-background-dark border border-slate-200 dark:border-border-dark">
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center justify-center size-8 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-primary">
+                          <span className="material-symbols-outlined text-[20px]">globe</span>
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-sm font-medium text-slate-900 dark:text-white">Web Search</span>
+                          <span className="text-xs text-slate-500 dark:text-gray-400">Find live data</span>
+                        </div>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={webSearchEnabled}
+                          onChange={(e) => onWebSearchChange(e.target.checked)}
+                          className="sr-only peer"
+                        />
+                        <div className="w-9 h-5 bg-slate-200 dark:bg-border-dark rounded-full peer peer-checked:bg-primary after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full" />
+                      </label>
+                    </div>
+                  </div>
+                )}
                 {/* Color Palette */}
                 <div className="flex flex-col gap-2 sm:gap-1.5">
                   <label className="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-300">Color Palette</label>
-                  <select 
-                    value={selectedPalette} 
-                    onChange={(e) => setSelectedPalette(e.target.value as keyof typeof COLOR_PALETTES)}
-                    className="w-full bg-gray-50 dark:bg-[#111318] border border-gray-200 dark:border-gray-700 rounded-xl sm:rounded-lg px-3 sm:px-2 py-2.5 sm:py-1.5 text-sm sm:text-xs text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                  <select
+                    value={selectedPalette}
+                    onChange={(e) => setSelectedPalette(e.target.value)}
+                    className="w-full text-sm border border-slate-200 dark:border-border-dark rounded-lg px-3 py-1.5"
                   >
                     <option value="original">AI Original</option>
                     <option value="default">Default</option>
@@ -188,10 +192,10 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
                 {/* Background Color */}
                 <div className="flex flex-col gap-2 sm:gap-1.5">
                   <label className="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-300">Background</label>
-                  <select 
-                    value={selectedBg} 
-                    onChange={(e) => setSelectedBg(e.target.value as keyof typeof BACKGROUND_COLORS)}
-                    className="w-full bg-gray-50 dark:bg-[#111318] border border-gray-200 dark:border-gray-700 rounded-xl sm:rounded-lg px-3 sm:px-2 py-2.5 sm:py-1.5 text-sm sm:text-xs text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                  <select
+                    value={selectedBg}
+                    onChange={(e) => setSelectedBg(e.target.value)}
+                    className="w-full text-sm border border-slate-200 dark:border-border-dark rounded-lg px-3 py-1.5"
                   >
                     <option value="transparent">Transparent</option>
                     <option value="white">White</option>
@@ -203,10 +207,10 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
                 {/* Font Family */}
                 <div className="flex flex-col gap-2 sm:gap-1.5">
                   <label className="text-sm sm:text-xs font-medium text-gray-700 dark:text-gray-300">Font Family</label>
-                  <select 
-                    value={selectedFont} 
-                    onChange={(e) => setSelectedFont(e.target.value as keyof typeof FONT_FAMILIES)}
-                    className="w-full bg-gray-50 dark:bg-[#111318] border border-gray-200 dark:border-gray-700 rounded-xl sm:rounded-lg px-3 sm:px-2 py-2.5 sm:py-1.5 text-sm sm:text-xs text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                  <select
+                    value={selectedFont}
+                    onChange={(e) => setSelectedFont(e.target.value)}
+                    className="w-full text-sm border border-slate-200 dark:border-border-dark rounded-lg px-3 py-1.5"
                   >
                     <option value="sans">Sans-serif</option>
                     <option value="serif">Serif</option>
@@ -225,7 +229,7 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
           <div className="absolute bottom-6 right-6 md:bottom-10 md:right-10 flex flex-col gap-2 z-20">
             <button
               onClick={handleResetZoom}
-              className="w-10 h-10 bg-white dark:bg-[#1a1d24] border border-gray-200 dark:border-gray-700 rounded-lg flex items-center justify-center text-gray-600 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-600/30 transition-all shadow-lg"
+              className="w-10 h-10 bg-white dark:bg-surface-dark border border-slate-200 dark:border-border-dark rounded-lg flex items-center justify-center text-gray-600 dark:text-gray-400 hover:text-primary dark:hover:text-primary hover:border-primary/30 transition-all shadow-lg"
               title="Reset View"
             >
               <RefreshCw size={20} />
@@ -233,13 +237,13 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
           </div>
         )}
 
-        <div className="flex-1 bg-white dark:bg-[#111318] rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col min-h-[300px] relative">
+        <div className="flex-1 bg-white dark:bg-surface-dark rounded-2xl border border-slate-200 dark:border-border-dark shadow-sm overflow-hidden flex flex-col min-h-[300px] relative p-6 md:p-8">
           {viewMode === "preview" ? (
             currentOption ? (
               <ChartSandbox 
                 ref={sandboxRef}
                 code={currentOption} 
-                theme={theme || 'light'} 
+                theme={resolvedTheme || theme || 'light'} 
                 palette={selectedPalette !== 'original' ? COLOR_PALETTES[selectedPalette] : undefined}
                 backgroundColor={BACKGROUND_COLORS[selectedBg]}
                 fontFamily={FONT_FAMILIES[selectedFont]}
@@ -251,7 +255,7 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
               </div>
             )
           ) : (
-            <div className="absolute inset-0 overflow-auto p-4 md:p-6 bg-[#f8f9fa] dark:bg-[#0a0d14] text-gray-800 dark:text-gray-300 font-mono text-xs md:text-sm">
+            <div className="absolute inset-0 overflow-auto p-4 md:p-6 bg-background-light dark:bg-background-dark text-slate-800 dark:text-gray-300 font-mono text-xs md:text-sm">
               <pre className="m-0 whitespace-pre-wrap break-all">{typeof currentOption === 'string' ? currentOption : JSON.stringify(currentOption, null, 2)}</pre>
             </div>
           )}

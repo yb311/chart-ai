@@ -4,16 +4,30 @@ import { useState, useEffect } from "react";
 import { Message } from "@/app/page";
 import ChatPanel from "./ChatPanel";
 import ChartPanel from "./ChartPanel";
-import { useTheme } from "next-themes";
-import { BarChart3, Trash2, Moon, Sun } from "lucide-react";
+import ChartsPanel from "./ChartsPanel";
+import SettingsPanel from "./SettingsPanel";
 
 interface EditorProps {
   messages: Message[];
   currentOption: any;
   isLoading: boolean;
-  onSendMessage: (text: string) => void;
+  onSendMessage: (text: string, options?: { useWebSearch?: boolean; attachedData?: string }) => void;
   onRollback: (messageId: string) => void;
   onClear: () => void;
+  onSelectChart: (option: string) => void;
+  webSearchEnabled: boolean;
+  onWebSearchChange: (enabled: boolean) => void;
+}
+
+type SidebarView = "chat" | "charts" | "settings";
+
+const SIDEBAR_VIEW_KEY = "chartai_sidebar_view";
+
+function getStoredSidebarView(): SidebarView {
+  if (typeof window === "undefined") return "chat";
+  const v = localStorage.getItem(SIDEBAR_VIEW_KEY);
+  if (v === "chat" || v === "charts" || v === "settings") return v;
+  return "chat";
 }
 
 export default function Editor({
@@ -23,79 +37,135 @@ export default function Editor({
   onSendMessage,
   onRollback,
   onClear,
+  onSelectChart,
+  webSearchEnabled,
+  onWebSearchChange,
 }: EditorProps) {
-  const { theme, setTheme } = useTheme();
   const [isMobile, setIsMobile] = useState<boolean | null>(null);
+  const [sidebarView, setSidebarView] = useState<SidebarView>(() => getStoredSidebarView());
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
     checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
+  const setSidebarViewAndStore = (v: SidebarView) => {
+    setSidebarView(v);
+    if (typeof window !== "undefined") localStorage.setItem(SIDEBAR_VIEW_KEY, v);
+  };
+
   return (
-    <div className="flex flex-col h-[100dvh] w-full overflow-hidden bg-[#f8f9fa] dark:bg-[#0a0d14] text-[#111318] dark:text-gray-100 font-sans">
-      
-      {/* Top Navigation Bar */}
-      <header className="h-14 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] flex items-center justify-between px-4 sm:px-6 shrink-0 z-20">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 bg-[#1d4ed8] rounded-lg flex items-center justify-center shadow-sm">
-            <BarChart3 size={18} className="text-white" />
-          </div>
-          <span className="font-bold text-lg tracking-tight text-[#111318] dark:text-white">ChartAI</span>
+    <div className="flex h-[100dvh] w-full overflow-hidden bg-background-light dark:bg-background-dark text-slate-900 dark:text-white font-display">
+      {/* Left Sidebar */}
+      <aside className="w-16 h-full bg-white dark:bg-[#111318] border-r border-gray-200 dark:border-[#282e39] flex flex-col items-center py-6 gap-6 shrink-0 z-20 shadow-[4px_0_24px_rgba(0,0,0,0.02)] dark:shadow-none">
+        <div className="size-10 bg-gradient-to-br from-primary to-blue-400 rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
+          <span className="material-symbols-outlined text-white text-[24px]">bar_chart_4_bars</span>
         </div>
-        
-        <div className="flex items-center gap-3">
-          <button 
-            onClick={onClear}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+        <div className="flex flex-col gap-4 mt-4 w-full px-2">
+          <button
+            onClick={() => setSidebarViewAndStore("chat")}
+            className={`group flex items-center justify-center p-2 rounded-lg relative border transition-colors ${
+              sidebarView === "chat"
+                ? "bg-gray-100 dark:bg-[#282e39] text-primary border-gray-200 dark:border-transparent shadow-sm dark:shadow-none"
+                : "text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-[#282e39] border-transparent"
+            }`}
+            title="Chat"
           >
-            <Trash2 size={16} />
-            <span className="hidden sm:inline">Clear Chat</span>
+            <span className="material-symbols-outlined text-[24px]">chat</span>
+            <div className="absolute left-full ml-3 px-2 py-1 bg-slate-800 dark:bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
+              Chat
+            </div>
           </button>
-          
-          <div className="w-px h-5 bg-gray-200 dark:bg-gray-700"></div>
-          
-          <button 
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="w-9 h-9 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-            title="Toggle Theme"
+          <button
+            onClick={() => setSidebarViewAndStore("charts")}
+            className={`group flex items-center justify-center p-2 rounded-lg relative border transition-colors ${
+              sidebarView === "charts"
+                ? "bg-gray-100 dark:bg-[#282e39] text-primary border-gray-200 dark:border-transparent shadow-sm dark:shadow-none"
+                : "text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-[#282e39] border-transparent"
+            }`}
+            title="Saved Charts"
           >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            <span className="material-symbols-outlined text-[24px]">folder_open</span>
+            <div className="absolute left-full ml-3 px-2 py-1 bg-slate-800 dark:bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
+              Saved Charts
+            </div>
+          </button>
+          <button
+            onClick={() => setSidebarViewAndStore("settings")}
+            className={`group flex items-center justify-center p-2 rounded-lg relative border transition-colors ${
+              sidebarView === "settings"
+                ? "bg-gray-100 dark:bg-[#282e39] text-primary border-gray-200 dark:border-transparent shadow-sm dark:shadow-none"
+                : "text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-[#282e39] border-transparent"
+            }`}
+            title="Settings"
+          >
+            <span className="material-symbols-outlined text-[24px]">settings</span>
+            <div className="absolute left-full ml-3 px-2 py-1 bg-slate-800 dark:bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
+              Settings
+            </div>
           </button>
         </div>
-      </header>
+      </aside>
 
-      {/* Main Content Area */}
-      <div className="flex flex-col md:flex-row flex-1 overflow-hidden relative">
-        
-        {/* Desktop Chart Panel (Hidden on mobile) */}
-        <div className="hidden md:flex md:flex-1 order-2 flex-col relative z-0">
-          {isMobile === false && <ChartPanel currentOption={currentOption} />}
-        </div>
-
-        {/* Chat Panel (Left on desktop, Full width on mobile) */}
-        <div className="w-full md:w-[400px] h-full shrink-0 order-1 flex flex-col bg-white dark:bg-[#111318] z-10 border-r border-gray-200 dark:border-gray-800 shadow-xl md:shadow-none">
-          <ChatPanel
-            messages={messages}
-            isLoading={isLoading}
-            onSendMessage={onSendMessage}
-            onRollback={onRollback}
-            onClear={onClear}
-            mobileHeader={
-              isMobile === true ? (
-                <div className="md:hidden p-4 pb-0 bg-[#f8f9fa] dark:bg-[#0a0d14]">
-                  <div className="bg-white dark:bg-[#111318] rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 h-[45vh] min-h-[350px] flex flex-col">
-                    <ChartPanel currentOption={currentOption} />
+      {/* Chat Section - only when chat view */}
+      {sidebarView === "chat" && (
+        <>
+          <section className="w-full md:w-[380px] h-full flex flex-col border-r border-slate-200 dark:border-border-dark relative z-10 shrink-0 shadow-xl md:shadow-none">
+            <ChatPanel
+              messages={messages}
+              isLoading={isLoading}
+              onSendMessage={onSendMessage}
+              onRollback={onRollback}
+              onClear={onClear}
+              webSearchEnabled={webSearchEnabled}
+              onWebSearchChange={onWebSearchChange}
+              mobileHeader={
+                isMobile === true ? (
+                  <div className="md:hidden p-4 pb-0 bg-background-light dark:bg-background-dark">
+                    <div className="bg-white dark:bg-surface-dark rounded-2xl shadow-sm border border-gray-200 dark:border-border-dark h-[45vh] min-h-[350px] flex flex-col">
+                      <ChartPanel
+                        currentOption={currentOption}
+                        webSearchEnabled={webSearchEnabled}
+                        onWebSearchChange={onWebSearchChange}
+                      />
+                    </div>
                   </div>
-                </div>
-              ) : null
-            }
+                ) : null
+              }
+            />
+          </section>
+          <div className="hidden md:flex flex-1 flex-col relative z-0 min-w-0">
+            {isMobile === false && (
+              <ChartPanel
+                currentOption={currentOption}
+                webSearchEnabled={webSearchEnabled}
+                onWebSearchChange={onWebSearchChange}
+              />
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Saved Charts - full page */}
+      {sidebarView === "charts" && (
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+          <ChartsPanel
+            onSelectChart={(option) => {
+              onSelectChart(option);
+              setSidebarViewAndStore("chat");
+            }}
           />
         </div>
+      )}
 
-      </div>
+      {/* Settings - full page */}
+      {sidebarView === "settings" && (
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+          <SettingsPanel />
+        </div>
+      )}
     </div>
   );
 }
