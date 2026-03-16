@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useTheme } from "next-themes";
 import ChartLogo from "./ChartLogo";
+import UploadIcon from "./UploadIcon";
+import UploadModal from "./UploadModal";
 import { parseTableFile, TABLE_FILE_ACCEPT } from "@/lib/parseTable";
 import { setApiKey, hasApiKey as checkApiKey } from "@/lib/apiKeyStorage";
 
@@ -27,16 +29,19 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const uploadDropdownRef = useRef<HTMLDivElement>(null);
-  const [showUploadDropdown, setShowUploadDropdown] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState(false);
   const [pastedData, setPastedData] = useState("");
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [keyReady, setKeyReady] = useState(hasApiKey);
   const [attachedData, setAttachedData] = useState<{ data: string; name: string } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [showApiKeyPrompt, setShowApiKeyPrompt] = useState(false);
 
   useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    if (keyReady) setShowApiKeyPrompt(false);
+  }, [keyReady]);
   useEffect(() => { setKeyReady(hasApiKey); }, [hasApiKey]);
   useEffect(() => {
     const handler = () => setKeyReady(checkApiKey());
@@ -45,14 +50,11 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
   }, []);
 
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (showUploadDropdown && uploadDropdownRef.current && !uploadDropdownRef.current.contains(e.target as Node)) {
-        setShowUploadDropdown(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [showUploadDropdown]);
+    if (!showUploadModal) return;
+    const onEscape = (e: KeyboardEvent) => { if (e.key === "Escape") setShowUploadModal(false); };
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [showUploadModal]);
 
   const getAttachedData = () => pastedData.trim() ? { data: pastedData.trim(), name: "Pasted data" } : attachedData;
 
@@ -72,6 +74,10 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!keyReady) {
+      setShowApiKeyPrompt(true);
+      return;
+    }
     const data = getAttachedData();
     const prompt = input.trim() || (data ? "Create a chart from this data" : "");
     if ((prompt || data) && !isLoading) {
@@ -118,20 +124,22 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
   const isDark = mounted && resolvedTheme === "dark";
 
   return (
-    <div className="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-white antialiased min-h-screen flex flex-col overflow-x-hidden transition-colors duration-200">
-      <header className="flex items-center justify-between whitespace-nowrap border-b border-slate-200 dark:border-border-dark px-6 py-4 md:px-10 sticky top-0 z-50 bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-md shrink-0">
+    <div className="bg-background-light dark:bg-background-dark text-stone-900 dark:text-stone-100 min-h-screen flex flex-col overflow-x-hidden transition-colors duration-300 relative">
+      <div className="noise-overlay absolute inset-0 pointer-events-none z-[1]" aria-hidden />
+
+      <header className="flex items-center justify-between whitespace-nowrap border-b border-stone-200/80 dark:border-border-dark px-6 py-4 md:px-10 sticky top-0 z-50 bg-background-light/90 dark:bg-background-dark/90 backdrop-blur-xl shrink-0 relative">
         <div className="flex items-center gap-3">
           <ChartLogo />
-          <h2 className="text-slate-900 dark:text-white text-xl font-bold leading-tight tracking-tight">ChartAI</h2>
+          <h2 className="font-display text-stone-900 dark:text-white text-xl font-bold tracking-tight">ChartAI</h2>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setShowKeyModal(true)}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm transition-colors ${
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
               keyReady
-                ? "text-slate-500 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-border-dark"
-                : "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 hover:bg-amber-100 dark:hover:bg-amber-900/30"
+                ? "text-text-muted dark:text-text-muted-dark hover:bg-stone-100 dark:hover:bg-surface-dark"
+                : "text-primary dark:text-amber-400 bg-primary-muted dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50 border border-amber-200/60 dark:border-amber-800/50"
             }`}
           >
             <span className="material-symbols-outlined text-[18px]">key</span>
@@ -140,76 +148,70 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
           <button
             type="button"
             onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-            className="flex items-center justify-center w-10 h-10 rounded-full hover:bg-slate-100 dark:hover:bg-border-dark transition-colors text-slate-600 dark:text-gray-300"
+            className="flex items-center justify-center w-10 h-10 rounded-xl hover:bg-stone-100 dark:hover:bg-surface-dark transition-colors text-stone-600 dark:text-stone-400"
           >
             <span className="material-symbols-outlined text-[24px]">{isDark ? "light_mode" : "dark_mode"}</span>
           </button>
         </div>
       </header>
 
-      <main className="flex-grow flex flex-col justify-center items-center px-4 py-12 md:px-0 relative overflow-y-auto scrollbar-hide">
-        <div className={`absolute top-1/4 left-1/4 w-96 h-96 rounded-full blur-[128px] pointer-events-none ${isDark ? "bg-primary/10 mix-blend-screen" : "bg-primary/20 mix-blend-multiply"}`} />
-        <div className={`absolute bottom-1/4 right-1/4 w-96 h-96 rounded-full blur-[128px] pointer-events-none ${isDark ? "bg-purple-600/10 mix-blend-screen" : "bg-purple-600/20 mix-blend-multiply"}`} />
+      <main className="flex-grow flex flex-col justify-center items-center px-4 py-12 md:py-16 relative overflow-y-auto scrollbar-hide z-0">
+        <div className={`absolute top-1/5 left-1/5 w-[420px] h-[420px] rounded-full blur-[120px] pointer-events-none transition-opacity duration-500 ${isDark ? "bg-primary/15 mix-blend-screen" : "bg-primary/12"}`} />
+        <div className={`absolute bottom-1/5 right-1/5 w-80 h-80 rounded-full blur-[100px] pointer-events-none transition-opacity duration-500 ${isDark ? "bg-accent/20 mix-blend-screen" : "bg-accent/8"}`} />
 
-        <div className="max-w-[800px] w-full flex flex-col items-center relative z-10">
-          <h1 className="text-slate-900 dark:text-white text-4xl md:text-5xl lg:text-6xl font-bold leading-tight text-center mb-4 tracking-tight">
+        <div className="max-w-[820px] w-full flex flex-col items-center relative z-10">
+          <h1 className="font-display text-stone-900 dark:text-white text-4xl md:text-5xl lg:text-[3.25rem] font-bold leading-[1.12] text-center mb-5 tracking-tight animate-in-up">
             Visualize your data{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-purple-500 dark:to-purple-400">with AI.</span>
+            <span className="text-primary">with AI.</span>
           </h1>
-          <p className="text-slate-500 dark:text-gray-400 text-lg font-normal leading-relaxed text-center mb-10 max-w-xl">
-            Input raw data or describe the chart you want to see. We&apos;ll handle the rest instantly.
+          <p className="text-text-muted dark:text-text-muted-dark text-lg md:text-xl font-normal leading-relaxed text-center mb-12 max-w-xl animate-in-up-delay-1">
+            Input raw data or describe the chart you want. We&apos;ll handle the rest.
           </p>
 
-          <div className="w-full relative group">
+          {showApiKeyPrompt && (
+            <div className="w-full mb-3 flex items-center justify-between gap-3 rounded-xl border-2 border-amber-200 dark:border-amber-800/50 bg-primary-muted/50 dark:bg-primary/10 px-4 py-2.5 animate-in-up">
+              <p className="text-sm font-medium text-stone-700 dark:text-stone-200">Please enter your API key to continue.</p>
+              <button
+                type="button"
+                onClick={() => { setShowKeyModal(true); setShowApiKeyPrompt(false); }}
+                className="shrink-0 px-3 py-1.5 text-sm font-semibold rounded-lg bg-primary text-white hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none transition-colors"
+              >
+                Enter API Key
+              </button>
+            </div>
+          )}
+          <div className="w-full relative group animate-in-up animate-in-up-delay-2">
             <form
               onSubmit={handleSubmit}
               onDrop={handleDrop}
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
-              className={`relative flex items-center w-full h-16 bg-white dark:bg-surface-dark rounded-2xl border shadow-xl shadow-slate-200/50 dark:shadow-black/20 transition-all focus-within:ring-2 focus-within:ring-primary/50 focus-within:border-primary ${
+              className={`relative flex items-center w-full h-[4.25rem] bg-white dark:bg-surface-dark rounded-2xl border-2 transition-all duration-300 focus-within:ring-4 focus-within:ring-primary/20 focus-within:border-primary shadow-floating dark:shadow-floating-dark ${
                 dragging
-                  ? "border-primary ring-2 ring-primary/50 bg-primary/5 dark:bg-primary/10"
-                  : "border-slate-200 dark:border-border-dark"
+                  ? "border-primary ring-4 ring-primary/20 bg-primary-muted/50 dark:bg-primary/10"
+                  : "border-stone-200 dark:border-border-dark"
               }`}
             >
               <input ref={fileInputRef} type="file" accept={TABLE_FILE_ACCEPT} onChange={handleFileUpload} className="hidden" />
-              <div className="pl-2 relative" ref={uploadDropdownRef}>
+              <div className="pl-3">
                 <button
                   type="button"
-                  onClick={() => setShowUploadDropdown((v) => !v)}
+                  onClick={() => setShowUploadModal(true)}
                   className={`flex items-center justify-center w-12 h-12 rounded-xl transition-all duration-200 ${
-                    getAttachedData() ? "text-primary bg-primary/10" : "text-slate-400 hover:text-primary hover:bg-slate-100 dark:hover:bg-border-dark"
+                    getAttachedData() ? "text-primary bg-primary-muted dark:bg-primary/20" : "text-stone-400 hover:text-primary hover:bg-stone-100 dark:hover:bg-surface-dark"
                   }`}
                   title="Upload or paste data"
+                  aria-label="Upload or paste data"
                 >
-                  <span className="material-symbols-outlined text-[24px]">upload_file</span>
+                  <UploadIcon size={24} className="shrink-0" />
                 </button>
-                {showUploadDropdown && (
-                  <div className="absolute left-0 top-full mt-1 p-2 w-80 bg-white dark:bg-surface-dark rounded-xl border border-slate-200 dark:border-border-dark shadow-2xl z-20">
-                    <button
-                      type="button"
-                      onClick={() => { fileInputRef.current?.click(); setShowUploadDropdown(false); }}
-                      className="w-full px-3 py-2 text-left text-sm text-slate-700 dark:text-gray-200 hover:bg-slate-100 dark:hover:bg-border-dark rounded-lg flex items-center gap-2"
-                    >
-                      <span className="material-symbols-outlined text-[18px]">folder_open</span>
-                      Upload file
-                    </button>
-                    <textarea
-                      placeholder="Or paste data here (CSV, TSV...)"
-                      value={pastedData}
-                      onChange={(e) => handlePasteChange(e.target.value)}
-                      className="mt-2 w-full h-24 px-3 py-2 text-sm text-slate-900 dark:text-white bg-slate-50 dark:bg-border-dark/50 border border-slate-200 dark:border-border-dark rounded-lg resize-none placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-primary/50"
-                      onClick={(e) => e.stopPropagation()}
-                    />
-                  </div>
-                )}
               </div>
               <div className="flex-1 min-w-0 flex flex-col justify-center">
                 {dragging ? (
-                  <p className="text-primary text-lg px-4 font-medium">Drop file here...</p>
+                  <p className="text-primary text-lg px-4 font-semibold">Drop file here...</p>
                 ) : (
                   <input
-                    className="w-full bg-transparent border-none focus:ring-0 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-gray-500 text-lg px-4 outline-none"
+                    className="w-full bg-transparent border-none focus:ring-0 text-stone-900 dark:text-white placeholder:text-stone-400 dark:placeholder-stone-500 text-lg px-4 outline-none font-body"
                     placeholder={getAttachedData() ? `Attached: ${getAttachedData()?.name}` : "Describe a chart or drag a file here..."}
                     type="text"
                     value={input}
@@ -217,23 +219,23 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
                     disabled={isLoading}
                   />
                 )}
-                {uploadError && <p className="px-4 text-xs text-red-500 dark:text-red-400 truncate">{uploadError}</p>}
+                {uploadError && <p className="px-4 text-xs text-red-600 dark:text-red-400 truncate">{uploadError}</p>}
               </div>
               {getAttachedData() && (
                 <button
                   type="button"
                   onClick={() => { setAttachedData(null); setPastedData(""); }}
-                  className="mr-1 p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                  className="mr-1 p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
                   title="Remove attachment"
                 >
                   <span className="material-symbols-outlined text-[18px]">close</span>
                 </button>
               )}
-              <div className="pr-2">
+              <div className="pr-3">
                 <button
                   type="submit"
                   disabled={isLoading || (!input.trim() && !getAttachedData())}
-                  className="h-12 px-6 rounded-xl bg-primary hover:bg-blue-600 text-white font-semibold flex items-center gap-2 transition-all duration-200 shadow-md shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="h-12 px-6 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold flex items-center gap-2 transition-all duration-200 shadow-lg shadow-primary/25 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
                 >
                   <span className="hidden sm:inline">Generate</span>
                   <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
@@ -242,14 +244,19 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
             </form>
           </div>
 
-          <div className="mt-20 w-full flex flex-wrap justify-center gap-3">
-            {SUGGESTIONS.map((text) => (
+          <div className="mt-16 w-full flex flex-wrap justify-center gap-3">
+            {SUGGESTIONS.map((text, i) => (
               <button
                 key={text}
                 type="button"
-                onClick={() => onSendMessage(text)}
+                onClick={() => {
+                  if (!keyReady) { setShowApiKeyPrompt(true); return; }
+                  onSendMessage(text);
+                }}
                 disabled={isLoading}
-                className="px-4 py-2 rounded-full border border-slate-200 dark:border-border-dark bg-white dark:bg-surface-dark hover:border-primary dark:hover:border-primary text-slate-600 dark:text-gray-300 text-sm transition-all hover:-translate-y-0.5 shadow-sm disabled:opacity-50"
+                className={`px-5 py-2.5 rounded-xl border-2 border-stone-200 dark:border-border-dark bg-white dark:bg-surface-dark hover:border-primary dark:hover:border-primary text-stone-600 dark:text-stone-300 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md disabled:opacity-50 ${
+                  ["animate-in-up-delay-3", "animate-in-up-delay-4", "animate-in-up-delay-5", "animate-in-up-delay-6"][i]
+                }`}
               >
                 {text}
               </button>
@@ -258,17 +265,25 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
         </div>
       </main>
 
-      <footer className="py-6 text-center text-slate-400 dark:text-gray-600 text-sm shrink-0">
-        <p>&copy; {new Date().getFullYear()} ChartAI. All rights reserved.</p>
+      <footer className="py-6 text-center text-text-muted dark:text-text-muted-dark text-sm shrink-0 relative z-0">
+        <p>&copy; {new Date().getFullYear()} ChartAI</p>
       </footer>
+
+      <UploadModal
+        open={showUploadModal}
+        onClose={() => setShowUploadModal(false)}
+        pastedData={pastedData}
+        onPasteChange={handlePasteChange}
+        onChooseFile={() => fileInputRef.current?.click()}
+      />
 
       {/* API Key Modal */}
       {showKeyModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowKeyModal(false)}>
-          <div className="bg-white dark:bg-surface-dark rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-1">Gemini API Key</h3>
-            <p className="text-sm text-slate-500 dark:text-gray-400 mb-4">
-              <a href={GEMINI_KEY_URL} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Get a free key</a>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-stone-900/50 dark:bg-black/60 backdrop-blur-sm" onClick={() => setShowKeyModal(false)}>
+          <div className="bg-white dark:bg-surface-dark rounded-2xl shadow-floating-dark w-full max-w-sm mx-4 p-6 border border-stone-200 dark:border-border-dark" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-display text-lg font-semibold text-stone-900 dark:text-white mb-1">Gemini API Key</h3>
+            <p className="text-sm text-text-muted dark:text-text-muted-dark mb-4">
+              <a href={GEMINI_KEY_URL} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">Get a free key</a>
               {" · "}Stored in session only
             </p>
             <input
@@ -277,20 +292,20 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
               onChange={(e) => setApiKeyInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") saveApiKey(); }}
               placeholder={keyReady ? "Enter new key to update" : "Paste your API key"}
-              className="w-full rounded-lg border border-slate-200 dark:border-border-dark bg-slate-50 dark:bg-border-dark/50 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              className="w-full rounded-xl border-2 border-stone-200 dark:border-border-dark bg-stone-50 dark:bg-border-dark/50 px-3 py-2.5 text-sm text-stone-900 dark:text-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
               autoFocus
             />
             {keyReady && (
-              <p className="mt-2 text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
+              <p className="mt-2 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
                 <span className="material-symbols-outlined text-[14px]">check_circle</span>
                 Key configured
               </p>
             )}
-            <div className="flex gap-2 mt-4">
-              <button onClick={() => setShowKeyModal(false)} className="flex-1 px-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-border-dark text-slate-700 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-border-dark transition-colors">
+            <div className="flex gap-3 mt-5">
+              <button onClick={() => setShowKeyModal(false)} className="flex-1 px-4 py-2.5 text-sm font-medium rounded-xl border-2 border-stone-200 dark:border-border-dark text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-border-dark transition-colors">
                 Cancel
               </button>
-              <button onClick={saveApiKey} disabled={!apiKeyInput.trim()} className="flex-1 px-4 py-2 text-sm rounded-lg bg-primary text-white hover:bg-blue-600 disabled:opacity-50 transition-colors">
+              <button onClick={saveApiKey} disabled={!apiKeyInput.trim()} className="flex-1 px-4 py-2.5 text-sm font-semibold rounded-xl bg-primary text-white hover:bg-primary-hover disabled:opacity-50 transition-colors">
                 Save
               </button>
             </div>

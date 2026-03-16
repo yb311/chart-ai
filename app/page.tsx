@@ -273,6 +273,7 @@ IMPORTANT: Return ONLY the JSON object. Do not include any markdown formatting l
           onRollback={handleRollback}
           onClear={handleClear}
           onSelectChart={handleSelectChart}
+          hasApiKey={hasKey}
         />
       )}
     </>
