@@ -18,8 +18,11 @@
   --color-border-light: #e7e5e2;
   --color-text-muted: #57534e;
   --color-text-muted-dark: #a8a29e;
-  --font-display: 'Syne', sans-serif;
-  --font-body: 'DM Sans', sans-serif;
+}
+
+@theme inline {
+  --font-display: var(--font-syne), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {

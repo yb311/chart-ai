@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { getSavedCharts, deleteChart, type SavedChart } from "@/lib/chartStorage";
 
 interface ChartsPanelProps {
@@ -38,11 +38,7 @@ function IconTrash({ className }: { className?: string }) {
 }
 
 export default function ChartsPanel({ onSelectChart }: ChartsPanelProps) {
-  const [charts, setCharts] = useState<SavedChart[]>([]);
-
-  useEffect(() => {
-    setCharts(getSavedCharts());
-  }, []);
+  const [charts, setCharts] = useState<SavedChart[]>(getSavedCharts);
 
   const handleDelete = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
@@ -54,7 +50,7 @@ export default function ChartsPanel({ onSelectChart }: ChartsPanelProps) {
     <div className="flex flex-col h-full bg-background-light dark:bg-background-dark">
       <header className="shrink-0 px-6 py-5 border-b border-stone-200 dark:border-border-dark bg-white dark:bg-surface-dark">
         <h2 className="font-display text-xl font-bold text-stone-900 dark:text-white tracking-tight">Saved Charts</h2>
-        <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">Charts you&apos;ve generated in this session</p>
+        <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">Charts you&apos;ve generated, saved in this browser</p>
       </header>
 
       <div className="flex-1 overflow-y-auto p-6">

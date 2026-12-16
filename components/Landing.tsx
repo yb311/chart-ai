@@ -6,10 +6,11 @@ import ChartLogo from "./ChartLogo";
 import UploadIcon from "./UploadIcon";
 import UploadModal from "./UploadModal";
 import { parseTableFile, TABLE_FILE_ACCEPT } from "@/lib/parseTable";
-import { setApiKey, hasApiKey as checkApiKey } from "@/lib/apiKeyStorage";
+import { setApiKey } from "@/lib/apiKeyStorage";
+import type { SendMessageOptions } from "./ChartApp";
 
 interface LandingProps {
-  onSendMessage: (text: string, options?: { attachedData?: string }) => void;
+  onSendMessage: (text: string, options?: SendMessageOptions) => void;
   isLoading: boolean;
   hasApiKey: boolean;
 }
@@ -23,31 +24,18 @@ const SUGGESTIONS = [
 
 const GEMINI_KEY_URL = "https://aistudio.google.com/apikey";
 
-export default function Landing({ onSendMessage, isLoading, hasApiKey }: LandingProps) {
+export default function Landing({ onSendMessage, isLoading, hasApiKey: keyReady }: LandingProps) {
   const [input, setInput] = useState("");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const { resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [pastedData, setPastedData] = useState("");
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState("");
-  const [keyReady, setKeyReady] = useState(hasApiKey);
   const [attachedData, setAttachedData] = useState<{ data: string; name: string } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [showApiKeyPrompt, setShowApiKeyPrompt] = useState(false);
-
-  useEffect(() => setMounted(true), []);
-  useEffect(() => {
-    if (keyReady) setShowApiKeyPrompt(false);
-  }, [keyReady]);
-  useEffect(() => { setKeyReady(hasApiKey); }, [hasApiKey]);
-  useEffect(() => {
-    const handler = () => setKeyReady(checkApiKey());
-    window.addEventListener("chartai-apikey-changed", handler);
-    return () => window.removeEventListener("chartai-apikey-changed", handler);
-  }, []);
 
   useEffect(() => {
     if (!showUploadModal) return;
@@ -66,10 +54,9 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
   const saveApiKey = () => {
     if (!apiKeyInput.trim()) return;
     setApiKey(apiKeyInput.trim());
-    setKeyReady(true);
     setApiKeyInput("");
     setShowKeyModal(false);
-    window.dispatchEvent(new Event("chartai-apikey-changed"));
+    setShowApiKeyPrompt(false);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -90,6 +77,7 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
 
   const processFile = useCallback(async (file: File) => {
     setUploadError(null);
+    setPastedData("");
     const result = await parseTableFile(file);
     if (result.success) {
       setAttachedData({ data: result.data, name: file.name });
@@ -121,7 +109,7 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
     setDragging(false);
   }, []);
 
-  const isDark = mounted && resolvedTheme === "dark";
+  const isDark = resolvedTheme === "dark";
 
   return (
     <div className="bg-background-light dark:bg-background-dark text-stone-900 dark:text-stone-100 min-h-screen flex flex-col overflow-x-hidden transition-colors duration-300 relative">
@@ -148,6 +136,7 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
           <button
             type="button"
             onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
             className="flex items-center justify-center w-10 h-10 rounded-xl hover:bg-stone-100 dark:hover:bg-surface-dark transition-colors text-stone-600 dark:text-stone-400"
           >
             <span className="material-symbols-outlined text-[24px]">{isDark ? "light_mode" : "dark_mode"}</span>
@@ -168,7 +157,7 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey }: Landing
             Input raw data or describe the chart you want. We&apos;ll handle the rest.
           </p>
 
-          {showApiKeyPrompt && (
+          {showApiKeyPrompt && !keyReady && (
             <div className="w-full mb-3 flex items-center justify-between gap-3 rounded-xl border-2 border-amber-200 dark:border-amber-800/50 bg-primary-muted/50 dark:bg-primary/10 px-4 py-2.5 animate-in-up">
               <p className="text-sm font-medium text-stone-700 dark:text-stone-200">Please enter your API key to continue.</p>
               <button

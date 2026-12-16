@@ -3,9 +3,10 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Message } from "@/app/page";
+import type { Message } from "@/lib/types";
+import type { SendMessageOptions } from "./ChartApp";
 import { useTheme } from "next-themes";
-import { Send, User, Bot, RotateCcw } from "lucide-react";
+import { Send, User, Bot, RotateCcw, X } from "lucide-react";
 import UploadIcon from "./UploadIcon";
 import UploadModal from "./UploadModal";
 import { parseTableFile, TABLE_FILE_ACCEPT } from "@/lib/parseTable";
@@ -13,7 +14,7 @@ import { parseTableFile, TABLE_FILE_ACCEPT } from "@/lib/parseTable";
 interface ChatPanelProps {
   messages: Message[];
   isLoading: boolean;
-  onSendMessage: (text: string, options?: { useWebSearch?: boolean; attachedData?: string }) => void;
+  onSendMessage: (text: string, options?: SendMessageOptions) => void;
   onRollback: (messageId: string) => void;
   onClear: () => void;
   hasApiKey: boolean;
@@ -57,10 +58,6 @@ export default function ChatPanel({
     document.addEventListener("keydown", onEscape);
     return () => document.removeEventListener("keydown", onEscape);
   }, [showUploadModal]);
-
-  useEffect(() => {
-    if (hasApiKey) setShowApiKeyBanner(false);
-  }, [hasApiKey]);
 
   const getAttachedData = () => pastedData.trim() ? { data: pastedData.trim(), name: "Pasted data" } : attachedData;
 
@@ -193,7 +190,7 @@ export default function ChatPanel({
                   >
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.text}</ReactMarkdown>
                   </div>
-                  {!isUser && idx !== messages.length - 1 && (
+                  {!isUser && !isLoading && idx !== messages.length - 1 && (
                     <button
                       onClick={() => onRollback(msg.id)}
                       className="mt-1.5 flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-surface-dark border border-stone-200 dark:border-border-dark rounded-xl text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-primary dark:hover:text-primary hover:border-primary/30 transition-all shadow-sm group"
@@ -228,7 +225,7 @@ export default function ChatPanel({
 
       {/* Input Area */}
       <div className="p-4 bg-white dark:bg-surface-dark z-10 border-t border-stone-200 dark:border-border-dark">
-        {showApiKeyBanner && (
+        {showApiKeyBanner && !hasApiKey && (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800/50 bg-primary-muted/50 dark:bg-primary/10 px-3 py-2">
             <p className="text-xs font-medium text-stone-700 dark:text-stone-200">Please enter your API key to continue.</p>
             <button
@@ -283,6 +280,17 @@ export default function ChatPanel({
             />
             {uploadError && <p className="text-xs text-red-600 dark:text-red-400 truncate px-1">{uploadError}</p>}
           </div>
+          {getAttachedData() && (
+            <button
+              type="button"
+              onClick={() => { setAttachedData(null); setPastedData(""); }}
+              className="self-center p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+              title="Remove attachment"
+              aria-label="Remove attachment"
+            >
+              <X size={16} />
+            </button>
+          )}
           <button
             type="submit"
             onClick={() => handleSubmit()}

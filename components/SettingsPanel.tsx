@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useTheme } from "next-themes";
 import {
   getDefaultChartSettings,
@@ -9,7 +9,7 @@ import {
   BACKGROUND_COLORS,
   FONT_FAMILIES,
 } from "@/lib/chartSettings";
-import { setApiKey, clearApiKey, hasApiKey } from "@/lib/apiKeyStorage";
+import { setApiKey, clearApiKey, useHasApiKey } from "@/lib/apiKeyStorage";
 
 const PALETTE_LABELS: Record<string, string> = {
   original: "AI Original",
@@ -101,26 +101,12 @@ function IconType({ className }: { className?: string }) {
 
 export default function SettingsPanel() {
   const { setTheme, resolvedTheme } = useTheme();
-  const [palette, setPalette] = useState("original");
-  const [background, setBackground] = useState("transparent");
-  const [fontFamily, setFontFamily] = useState("sans");
+  const [palette, setPalette] = useState(() => getDefaultChartSettings().palette);
+  const [background, setBackground] = useState(() => getDefaultChartSettings().background);
+  const [fontFamily, setFontFamily] = useState(() => getDefaultChartSettings().fontFamily);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [apiKeyVisible, setApiKeyVisible] = useState(false);
-  const [keyConfigured, setKeyConfigured] = useState(false);
-
-  useEffect(() => {
-    const s = getDefaultChartSettings();
-    setPalette(s.palette);
-    setBackground(s.background);
-    setFontFamily(s.fontFamily);
-    setKeyConfigured(hasApiKey());
-  }, []);
-
-  useEffect(() => {
-    const handler = () => setKeyConfigured(hasApiKey());
-    window.addEventListener("chartai-apikey-changed", handler);
-    return () => window.removeEventListener("chartai-apikey-changed", handler);
-  }, []);
+  const keyConfigured = useHasApiKey();
 
   const handlePaletteChange = (v: string) => {
     setPalette(v);
@@ -196,7 +182,6 @@ export default function SettingsPanel() {
                     if (apiKeyInput.trim()) {
                       setApiKey(apiKeyInput.trim());
                       setApiKeyInput("");
-                      window.dispatchEvent(new Event("chartai-apikey-changed"));
                     }
                   }}
                   disabled={!apiKeyInput.trim()}
@@ -210,8 +195,6 @@ export default function SettingsPanel() {
                     onClick={() => {
                       clearApiKey();
                       setApiKeyInput("");
-                      setKeyConfigured(false);
-                      window.dispatchEvent(new Event("chartai-apikey-changed"));
                     }}
                     className="min-h-[44px] px-4 py-2.5 text-sm font-medium rounded-xl border-2 border-stone-200 dark:border-border-dark text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-border-dark focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none transition-colors"
                   >

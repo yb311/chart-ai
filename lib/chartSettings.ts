@@ -40,13 +40,19 @@ export function getDefaultChartSettings(): ChartDefaultSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULTS;
-    return { ...DEFAULTS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw) as Partial<ChartDefaultSettings>;
+    return {
+      palette: parsed.palette && parsed.palette in COLOR_PALETTES ? parsed.palette : DEFAULTS.palette,
+      background: parsed.background && parsed.background in BACKGROUND_COLORS ? parsed.background : DEFAULTS.background,
+      fontFamily: parsed.fontFamily && parsed.fontFamily in FONT_FAMILIES ? parsed.fontFamily : DEFAULTS.fontFamily,
+    };
   } catch {
     return DEFAULTS;
   }
 }
 
 export function setDefaultChartSettings(settings: Partial<ChartDefaultSettings>): void {
+  if (typeof window === "undefined") return;
   const current = getDefaultChartSettings();
   const next = { ...current, ...settings };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next));

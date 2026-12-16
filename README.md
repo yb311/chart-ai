@@ -1,20 +1,36 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# ChartAI
 
-# Run and deploy your AI Studio app
+Describe a chart in plain language, or upload / paste data (CSV, TSV, Excel, ODS, JSON), and ChartAI uses Google Gemini to build an interactive [Apache ECharts](https://echarts.apache.org/) chart. Refine it in a chat, roll back to earlier versions, customize palette / background / font, and export a PNG.
 
-This contains everything you need to run your app locally.
+## Tech stack
 
-View your app in AI Studio: https://ai.studio/apps/1456ba7e-0fe9-4261-bdf5-15cc6c57f023
+- Next.js 16 (App Router, Turbopack) · React 19 · TypeScript 6
+- Tailwind CSS 4
+- Google Gen AI SDK (`@google/genai`) — default model `gemini-4-hydrogen`
+- ECharts 6 (+ echarts-gl, echarts-wordcloud), rendered in a sandboxed iframe
 
-## Run Locally
+## Run locally
 
-**Prerequisites:**  Node.js
+**Prerequisites:** Node.js 20.9+ (Node 22 LTS recommended)
 
+1. Install dependencies: `npm install`
+2. Start the dev server: `npm run dev`, then open http://localhost:3000
+3. Enter your Gemini API key when prompted (get one at [Google AI Studio](https://aistudio.google.com/apikey)).
+   The key is kept in `sessionStorage` and sent only from your browser to Google's API.
 
-1. Install dependencies:
-   `npm install`
-2. Run the app:
-   `npm run dev`
-3. Enter your Gemini API key when prompted (get one at [Google AI Studio](https://aistudio.google.com/apikey))
+Optional: copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_GEMINI_MODEL` to use a different Gemini model.
+
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` | Production build (`output: "standalone"`) |
+| `npm run start` | Serve the production build |
+| `npm run lint` | ESLint |
+
+## Notes
+
+- Charts, conversation and chart defaults are stored in the browser's `localStorage`.
+- AI-generated chart code runs inside an iframe without `allow-same-origin`, so it cannot access the app's storage or API key.
+- The chart sandbox loads ECharts, map data and jQuery from public CDNs (jsDelivr), so the browser needs internet access.

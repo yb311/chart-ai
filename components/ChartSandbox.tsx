@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useImperativeHandle, forwardRef, useState, useMemo } from "react";
+import React, { useEffect, useRef, useImperativeHandle, forwardRef, useState } from "react";
 
 export interface ChartSandboxRef {
   exportImage: (type: 'png' | 'jpeg', bgColor: string) => void;
@@ -30,14 +30,16 @@ const ChartSandbox = forwardRef<ChartSandboxRef, ChartSandboxProps>(({ code, the
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
+      // Only accept messages from our own sandbox iframe
+      if (!iframeRef.current || event.source !== iframeRef.current.contentWindow) return;
       const data = event.data;
       if (!data) return;
       if (data.type === 'iframeReady') {
         setIsReady(true);
       }
-      if (data.type === 'exportResult' && data.dataUrl) {
+      if (data.type === 'exportResult' && typeof data.dataUrl === 'string' && data.dataUrl.startsWith('data:image/')) {
         const link = document.createElement('a');
-        link.download = data.filename || 'chart.png';
+        link.download = typeof data.filename === 'string' && data.filename ? data.filename : 'chart.png';
         link.href = data.dataUrl;
         link.click();
       }
@@ -46,31 +48,57 @@ const ChartSandbox = forwardRef<ChartSandboxRef, ChartSandboxProps>(({ code, the
     return () => window.removeEventListener('message', handleMessage);
   }, []);
 
+  // Latest customizations, read by the render effect without re-running it.
+  const customizationsRef = useRef({ palette, backgroundColor, fontFamily });
   useEffect(() => {
-    if (isReady && iframeRef.current?.contentWindow) {
-      iframeRef.current.contentWindow.postMessage({ 
-        type: 'render', 
-        code, 
-        theme,
-        palette,
-        backgroundColor,
-        fontFamily
-      }, '*');
-    }
-  }, [isReady, code, theme, palette, backgroundColor, fontFamily]);
+    customizationsRef.current = { palette, backgroundColor, fontFamily };
+  }, [palette, backgroundColor, fontFamily]);
 
+  // Full re-render when the chart code or theme changes
   useEffect(() => {
     if (isReady && iframeRef.current?.contentWindow) {
       iframeRef.current.contentWindow.postMessage({
-        type: 'updateCustomizations',
-        palette,
-        backgroundColor,
-        fontFamily
+        type: 'render',
+        code,
+        theme,
+        ...customizationsRef.current,
       }, '*');
     }
+  }, [isReady, code, theme]);
+
+  // Lightweight update when only palette / background / font change
+  const isFirstCustomization = useRef(true);
+  useEffect(() => {
+    if (!isReady) return;
+    if (isFirstCustomization.current) {
+      isFirstCustomization.current = false;
+      return;
+    }
+    iframeRef.current?.contentWindow?.postMessage({
+      type: 'updateCustomizations',
+      palette,
+      backgroundColor,
+      fontFamily
+    }, '*');
   }, [isReady, palette, backgroundColor, fontFamily]);
 
-  const html = useMemo(() => `
+  return (
+    <iframe
+      ref={iframeRef}
+      title="Chart preview"
+      srcDoc={SANDBOX_HTML}
+      style={{ width: '100%', height: '100%', border: 'none', display: isReady ? 'block' : 'none' }}
+      // No allow-same-origin: AI-generated chart code runs in an opaque origin and
+      // cannot read the app's storage (e.g. the Gemini API key).
+      sandbox="allow-scripts allow-downloads"
+    />
+  );
+});
+
+ChartSandbox.displayName = 'ChartSandbox';
+export default ChartSandbox;
+
+const SANDBOX_HTML = `
     <!DOCTYPE html>
     <html>
       <head>
@@ -78,24 +106,54 @@ const ChartSandbox = forwardRef<ChartSandboxRef, ChartSandboxProps>(({ code, the
         <style>
           html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
           #chart-container { width: 100%; height: 100%; }
+          #chart-error { position: absolute; inset: 0; display: none; }
           ::-webkit-scrollbar { width: 8px; height: 8px; }
           ::-webkit-scrollbar-track { background: transparent; }
           ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.5); border-radius: 4px; }
           ::-webkit-scrollbar-thumb:hover { background: rgba(107, 114, 128, 0.8); }
         </style>
-        <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/echarts-gl@2.0.9/dist/echarts-gl.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/echarts-gl@2.1.0/dist/echarts-gl.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/echarts-wordcloud@2.1.0/dist/echarts-wordcloud.min.js"></script>
-        <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/jquery@4.1.0/dist/jquery.min.js"></script>
       </head>
       <body>
         <div id="chart-container"></div>
+        <div id="chart-error"></div>
         <script>
           let myChart = null;
           let currentOption = null;
           let lastData = null;
           let isInternalSetOption = false;
           let originalSetOption = null;
+          let renderSeq = 0;
+
+          // Deep-copy plain objects/arrays (keeps functions such as formatters by reference)
+          function cloneOption(value) {
+            if (Array.isArray(value)) return value.map(cloneOption);
+            if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+              const out = {};
+              for (const k of Object.keys(value)) out[k] = cloneOption(value[k]);
+              return out;
+            }
+            return value;
+          }
+
+          function clearError() {
+            const el = document.getElementById('chart-error');
+            el.style.display = 'none';
+            el.innerHTML = '';
+          }
+
+          function runRender(seq) {
+            isInternalSetOption = true;
+            return applyCustomizationsAndRender(lastData, seq).then(() => {
+              isInternalSetOption = false;
+            }).catch(err => {
+              isInternalSetOption = false;
+              if (seq === renderSeq) showError(err);
+            });
+          }
           
           window.addEventListener('message', function(event) {
             const data = event.data;
@@ -106,62 +164,70 @@ const ChartSandbox = forwardRef<ChartSandboxRef, ChartSandboxProps>(({ code, the
             }
             
             if (data.type === 'render') {
+              const seq = ++renderSeq;
+              clearError();
+              currentOption = null;
+              if (typeof echarts === 'undefined') {
+                showError(new Error('Failed to load the chart library. Please check your network connection.'));
+                return;
+              }
               if (myChart) {
                 myChart.dispose();
               }
-              
+
               const dom = document.getElementById('chart-container');
+              dom.innerHTML = '';
               myChart = echarts.init(dom, data.theme === 'dark' ? 'dark' : null, { renderer: 'canvas' });
               originalSetOption = myChart.setOption.bind(myChart);
-              
+
               myChart.setOption = function(opt, notMerge) {
                 if (isInternalSetOption) {
                   originalSetOption(opt, notMerge);
-                } else {
+                } else if (seq === renderSeq) {
                   currentOption = opt;
-                  isInternalSetOption = true;
-                  applyCustomizationsAndRender(lastData).then(() => {
-                    isInternalSetOption = false;
-                  }).catch(err => {
-                    isInternalSetOption = false;
-                    showError(err);
-                  });
+                  runRender(seq);
                 }
               };
-              
+
               try {
-                if (typeof data.code === 'string') {
+                let parsedObject = null;
+                if (typeof data.code === 'object' && data.code !== null) {
+                  parsedObject = data.code;
+                } else if (typeof data.code === 'string') {
+                  try {
+                    const maybe = JSON.parse(data.code);
+                    if (maybe && typeof maybe === 'object') parsedObject = maybe;
+                  } catch (_) {}
+                }
+
+                if (parsedObject) {
+                  myChart.setOption(parsedObject, true);
+                } else if (typeof data.code === 'string') {
                   let codeStr = data.code.trim();
                   if (codeStr.startsWith('{') && codeStr.endsWith('}')) {
-                    codeStr = 'return ' + codeStr + ';';
+                    codeStr = 'return (' + codeStr + ');';
                   } else {
-                    codeStr = codeStr + '\\nif (typeof option !== "undefined") return option; return null;';
+                    codeStr = codeStr + '\\n;if (typeof option !== "undefined") return option; return null;';
                   }
-                  
+
                   const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
                   const fn = new AsyncFunction('myChart', 'echarts', '$', 'theme', codeStr);
-                  
-                  fn(myChart, echarts, $, data.theme).then(option => {
+
+                  fn(myChart, echarts, window.$, data.theme).then(option => {
+                    if (seq !== renderSeq) return;
                     if (option) {
                       myChart.setOption(option, true);
+                    } else if (!currentOption) {
+                      showError(new Error('The chart code did not define an "option" variable.'));
                     }
-                  }).catch(showError);
-                  
-                } else if (typeof data.code === 'object') {
-                  myChart.setOption(data.code, true);
+                  }).catch(err => { if (seq === renderSeq) showError(err); });
                 }
               } catch (error) {
                 showError(error);
               }
             } else if (data.type === 'updateCustomizations') {
               if (myChart && currentOption) {
-                isInternalSetOption = true;
-                applyCustomizationsAndRender(lastData).then(() => {
-                  isInternalSetOption = false;
-                }).catch(err => {
-                  isInternalSetOption = false;
-                  showError(err);
-                });
+                runRender(renderSeq);
               }
             } else if (data.action === 'export') {
               if (myChart) {
@@ -178,7 +244,7 @@ const ChartSandbox = forwardRef<ChartSandboxRef, ChartSandboxProps>(({ code, the
                     if (opt && opt.title) {
                       const t = Array.isArray(opt.title) ? opt.title[0] : opt.title;
                       if (t && t.text && typeof t.text === 'string') {
-                        const safe = t.text.replace(/[\\\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim();
+                        const safe = t.text.replace(/[\\\\/:*?"<>|]/g, '_').replace(/\\s+/g, ' ').trim();
                         if (safe) filename = safe + '.' + ext;
                       }
                     }
@@ -199,8 +265,8 @@ const ChartSandbox = forwardRef<ChartSandboxRef, ChartSandboxProps>(({ code, the
             }
           });
           
-          async function applyCustomizationsAndRender(data) {
-            const opt = Object.assign({}, currentOption);
+          async function applyCustomizationsAndRender(data, seq) {
+            const opt = cloneOption(currentOption);
             
             if (data.palette && data.palette.length > 0) {
               opt.color = data.palette;
@@ -422,7 +488,7 @@ const ChartSandbox = forwardRef<ChartSandboxRef, ChartSandboxProps>(({ code, the
                 if (ax.axisTick && ax.axisTick.lineStyle) ax.axisTick.lineStyle.color = ax.axisTick.lineStyle.color || axisLineColor;
                 if (ax.splitLine && !ax.splitLine.lineStyle) ax.splitLine.lineStyle = {};
                 if (ax.splitLine && ax.splitLine.lineStyle) ax.splitLine.lineStyle.color = ax.splitLine.lineStyle.color || splitLineColor;
-                if (ax.axisLabel && !ax.axisLabel.color) ax.axisLabel.color = textColor;
+                ax.axisLabel = Object.assign({}, ax.axisLabel || {}, { color: (ax.axisLabel && ax.axisLabel.color) || textColor });
                 if (ax.nameTextStyle) ax.nameTextStyle.color = ax.nameTextStyle.color || textColor;
                 else if (ax.name) ax.nameTextStyle = { color: textColor };
               });
@@ -1206,8 +1272,10 @@ const ChartSandbox = forwardRef<ChartSandboxRef, ChartSandboxProps>(({ code, the
             });
             if (!hasOtherFeature) opt.toolbox.show = false;
 
+            if (seq !== renderSeq) return;
+            clearError();
             try {
-            originalSetOption(opt, true);
+              originalSetOption(opt, true);
             } catch (err) {
               if (err && err.message && err.message.includes('regions')) {
                 const mapRefs = [];
@@ -1222,11 +1290,14 @@ const ChartSandbox = forwardRef<ChartSandboxRef, ChartSandboxProps>(({ code, the
 
           function showError(error) {
             console.error("Error executing chart code:", error);
-            document.getElementById('chart-container').innerHTML = 
-              '<div style="color: #ef4444; padding: 20px; font-family: sans-serif; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(239, 68, 68, 0.05);">' + 
+            const el = document.getElementById('chart-error');
+            el.innerHTML =
+              '<div style="color: #ef4444; padding: 20px; font-family: sans-serif; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(239, 68, 68, 0.05);">' +
               '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 16px; opacity: 0.5;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>' +
               '<h3 style="margin: 0 0 8px 0; font-size: 18px;">Sandbox Execution Error</h3>' +
-              '<pre style="margin: 0; padding: 12px; background: rgba(0,0,0,0.05); border-radius: 6px; max-width: 80%; overflow: auto; font-size: 12px; text-align: left;">' + error.message + '</pre></div>';
+              '<pre style="margin: 0; padding: 12px; background: rgba(0,0,0,0.05); border-radius: 6px; max-width: 80%; overflow: auto; font-size: 12px; text-align: left; white-space: pre-wrap;"></pre></div>';
+            el.querySelector('pre').textContent = (error && error.message) ? error.message : String(error);
+            el.style.display = 'block';
           }
           
           window.addEventListener('resize', () => {
@@ -1238,17 +1309,4 @@ const ChartSandbox = forwardRef<ChartSandboxRef, ChartSandboxProps>(({ code, the
         </script>
       </body>
     </html>
-  `, []);
-
-  return (
-    <iframe
-      ref={iframeRef}
-      srcDoc={html}
-      style={{ width: '100%', height: '100%', border: 'none', display: isReady ? 'block' : 'none' }}
-      sandbox="allow-scripts allow-same-origin allow-downloads"
-    />
-  );
-});
-
-ChartSandbox.displayName = 'ChartSandbox';
-export default ChartSandbox;
+`;

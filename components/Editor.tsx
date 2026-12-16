@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Message } from "@/app/page";
+import type { ChartOption, Message } from "@/lib/types";
+import type { SendMessageOptions } from "./ChartApp";
 import ChatPanel from "./ChatPanel";
 import ChartPanel from "./ChartPanel";
 import ChartsPanel from "./ChartsPanel";
@@ -9,9 +10,9 @@ import SettingsPanel from "./SettingsPanel";
 
 interface EditorProps {
   messages: Message[];
-  currentOption: any;
+  currentOption: ChartOption;
   isLoading: boolean;
-  onSendMessage: (text: string, options?: { useWebSearch?: boolean; attachedData?: string }) => void;
+  onSendMessage: (text: string, options?: SendMessageOptions) => void;
   onRollback: (messageId: string) => void;
   onClear: () => void;
   onSelectChart: (option: string) => void;
@@ -39,12 +40,11 @@ export default function Editor({
   onSelectChart,
   hasApiKey,
 }: EditorProps) {
-  const [isMobile, setIsMobile] = useState<boolean | null>(null);
+  const [isMobile, setIsMobile] = useState<boolean>(() => window.innerWidth < 768);
   const [sidebarView, setSidebarView] = useState<SidebarView>(() => getStoredSidebarView());
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
@@ -110,7 +110,7 @@ export default function Editor({
       {/* Chat Section - only when chat view */}
       {sidebarView === "chat" && (
         <>
-          <section className="w-full md:w-[380px] h-full flex flex-col border-r border-stone-200 dark:border-border-dark relative z-10 shrink-0 shadow-xl md:shadow-none">
+          <section className="flex-1 min-w-0 md:flex-none md:w-[380px] h-full flex flex-col border-r border-stone-200 dark:border-border-dark relative z-10 shrink-0 shadow-xl md:shadow-none">
             <ChatPanel
               messages={messages}
               isLoading={isLoading}
@@ -120,7 +120,7 @@ export default function Editor({
               hasApiKey={hasApiKey}
               onOpenSettings={() => setSidebarViewAndStore("settings")}
               mobileHeader={
-                isMobile === true ? (
+                isMobile ? (
                   <div className="md:hidden p-4 pb-0 bg-background-light dark:bg-background-dark">
                     <div className="bg-white dark:bg-surface-dark rounded-2xl shadow-floating dark:shadow-floating-dark border border-stone-200 dark:border-border-dark h-[45vh] min-h-[350px] flex flex-col">
                       <ChartPanel currentOption={currentOption} />
@@ -131,7 +131,7 @@ export default function Editor({
             />
           </section>
           <div className="hidden md:flex flex-1 flex-col relative z-0 min-w-0">
-            {isMobile === false && <ChartPanel currentOption={currentOption} />}
+            {!isMobile && <ChartPanel currentOption={currentOption} />}
           </div>
         </>
       )}
