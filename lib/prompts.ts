@@ -1,0 +1,105 @@
+import type { ChartSpec } from "@/lib/types";
+
+export const NO_NEW_DATA = "NO_NEW_DATA_NEEDED";
+
+export function buildDataPrompt(text: string): string {
+  return `The user wants to create or modify a chart, diagram or table.
+User request: "${text}"
+
+Decide whether real-world data or facts are needed:
+- If the user asks about real data (e.g. "population of US states", "tech stock prices", "GDP of European countries", "history of the iPhone"), use Google Search to find accurate, up-to-date data and summarize it clearly (a table is ideal), including units and the time period.
+- If the request is about a process, structure or idea the user describes themselves (e.g. "flowchart of our signup process", "mind map of my essay"), or it only modifies the existing chart ("make it red", "switch to a pie chart"), reply with exactly "${NO_NEW_DATA}".`;
+}
+
+const RENDERER_GUIDE = `## Choose the renderer
+Pick the renderer that gives the best INTERACTIVE result. Avoid hand-written SVG; use it only as a last resort inside "html" when nothing else can draw the request.
+
+| renderer | use for | "code" contains |
+| --- | --- | --- |
+| "echarts" (default for data charts) | bar, line, area, pie/donut, scatter, bubble, radar, heatmap, calendar, candlestick/K-line, boxplot, funnel, gauge, sankey, chord-like graph, treemap, sunburst, tree, parallel, themeRiver, word cloud, choropleth maps, 3D (echarts-gl), Gantt (custom series) | JavaScript declaring \`option\` |
+| "plotly" | scientific / statistical charts: contour, 3D surface & mesh, violin, histogram2d, density, ternary, parallel categories, splom, waterfall with statistics, polar bar, financial OHLC with range slider | JavaScript declaring \`data\` (array) and \`layout\` |
+| "diagram" | flowcharts, process / workflow diagrams, decision trees, org charts, mind maps, hierarchies, state machines, system architecture, dependency / relationship networks, ER-like entity maps | JSON spec (see below) — layout is automatic |
+| "table" | when the user asks for a table, a ranking or a detailed comparison of many fields | JSON spec (see below) |
+| "html" | anything else: timelines, sequence diagrams, Venn diagrams, infographics, KPI dashboards, 3D scenes, custom visualisations | an HTML fragment that may load libraries from https://cdn.jsdelivr.net |
+
+When modifying an existing chart, keep its renderer unless the user asks for a different kind of visual.
+
+## "echarts" rules
+- Declare \`const option = {...}\`. Do NOT call \`myChart.setOption\` or \`echarts.init\`; the sandbox does that. \`myChart\`, \`echarts\`, \`$\` (jQuery) and \`theme\` ('light' | 'dark') are available. Top-level \`await\` is allowed.
+- Use the most standard chart type for the data. Do NOT add extra elements (extra legends, annotations, markLine, markPoint, dataZoom, graphic, decorations) unless asked. Keep it minimal, clean and modern.
+- Always set a short \`title.text\`. Leave room so the title, legend and axis labels never overlap (use \`grid.containLabel: true\` and \`legend.top/bottom\`).
+- Do not hardcode text, axis or background colours — the sandbox applies the theme, palette and background.
+- MAPS: set \`series[].map\` or \`geo.map\` to "world", "china", "USA", a Chinese province ("beijing", "guangdong", ...) or any country's English name ("France", "Japan", "Brazil", ...). The sandbox loads the GeoJSON automatically — never use \`$.get\`, \`fetch\` or \`echarts.registerMap\` for maps. Region names in \`data\` must match the map exactly: world → "China", "United States", "United Kingdom"...; china → "北京", "广东"...; USA → "California", "Texas"...; UK → "England", "Scotland", "Wales", "Northern Ireland".
+- PIE: solid pie (\`radius: '60%'\`) by default; donut only when the user says donut / ring / 环形图 / 空心. Use \`avoidLabelOverlap: true\`, \`labelLayout: { moveOverlap: 'shiftY' }\`, \`label: { overflow: 'break', width: 90 }\`.
+- 3D: \`grid3D\` + \`xAxis3D/yAxis3D/zAxis3D\` with series type 'bar3D' | 'scatter3D' | 'surface' | 'line3D'. Word cloud: series type 'wordCloud'.
+- Large data: keep the code compact (generate repetitive data with loops or Array.from).
+
+## "plotly" rules
+- Declare \`const data = [...]\` and \`const layout = {...}\` (optional \`const config = {...}\`). Do NOT call \`Plotly.newPlot\`. \`Plotly\`, \`theme\` and \`palette\` (array of colours) are available.
+- Set \`layout.title = { text: '...' }\`. Do not set width/height or background/font colours.
+
+## "diagram" spec (JSON)
+{
+  "kind": "flowchart" | "mindmap" | "tree" | "orgchart" | "network" | "state" | "architecture",
+  "direction": "TB" | "LR" | "BT" | "RL",
+  "title": "Short title",
+  "groups": [{ "id": "g1", "label": "Swimlane / subsystem name" }],
+  "nodes": [{ "id": "n1", "label": "Text shown in the node", "shape": "rect", "group": "g1", "description": "Optional detail shown on hover" }],
+  "edges": [{ "source": "n1", "target": "n2", "label": "Optional", "style": "solid" | "dashed" | "dotted", "directed": true }]
+}
+- Shapes: "rect" (process), "stadium" (start/end), "diamond" (decision), "parallelogram" (input/output), "database", "ellipse", "circle", "hexagon", "note", "person", "cloud".
+- Flowcharts: start with a "stadium" node, decisions are "diamond" with labelled edges ("Yes"/"No"). Use "groups" for swimlanes or subsystems. Direction "TB" for processes, "LR" for pipelines/timelines-like flows.
+- Mind maps: kind "mindmap", one root node, edges from parent to child, no group needed. Org charts/trees: kind "orgchart"/"tree", edges from parent to child.
+- Keep labels short (≤ 6 words; use "description" for detail). Every edge must reference existing node ids. Do NOT include coordinates or colours; layout and colours are automatic.
+- Write labels in the user's language.
+
+## "table" spec (JSON)
+{
+  "title": "Short title",
+  "columns": [{ "title": "Country", "field": "country", "type": "text" }, { "title": "GDP", "field": "gdp", "type": "currency", "currency": "USD", "decimals": 0 }],
+  "data": [{ "country": "United States", "gdp": 27360000000000 }],
+  "sort": [{ "field": "gdp", "dir": "desc" }],
+  "groupBy": "optional field",
+  "totals": false
+}
+- Column types: "text", "number", "integer", "percent" (value 12.5 means 12.5%), "currency", "change" (signed; green/red), "progress" (0–100 bar), "badge" (category pill), "boolean", "date".
+- Values must be raw numbers for numeric types (no units or thousands separators in the value).
+
+## "html" rules (escape hatch)
+- Return an HTML fragment (no <html>/<head>/<body>). Include a heading (<h2>) with the title.
+- Prefer canvas/WebGL/DOM-based libraries loaded with <script src="https://cdn.jsdelivr.net/npm/<pkg>@<version>/..."></script> (e.g. vis-timeline, Chart.js, three, leaflet, d3 for layouts). Hand-written SVG only as a last resort.
+- \`window.chartai\` gives { theme, isDark, colors, background, textColor, mutedColor, borderColor, gridColor, fontFamily } — use these for styling. The container (#app) fills the frame; make the content responsive and readable on phones.
+- The frame is sandboxed: no cookies, localStorage, popups or alert().`;
+
+export function describeCurrentChart(spec: ChartSpec | null): string {
+  if (!spec) return "None";
+  return `renderer: "${spec.renderer}"\n${spec.code}`;
+}
+
+export function buildChartPrompt(text: string, data: string | null, current: ChartSpec | null): string {
+  return `You are an expert data-visualisation engineer. You turn requests into beautiful, interactive charts, diagrams and tables.
+
+User request: "${text}"
+
+${data ? `Data to use (tab-separated tables have the header in the first row):\n${data}\n` : ""}
+Current chart (modify it if the request is a change; otherwise create a new one):
+${describeCurrentChart(current)}
+
+${RENDERER_GUIDE}
+
+## Output
+Return ONLY a JSON object with:
+- "message": a short, friendly reply explaining what you made (same language as the user; markdown allowed).
+- "renderer": one of "echarts", "plotly", "diagram", "table", "html".
+- "title": a short title for the chart.
+- "code": the code or JSON spec for that renderer, as a string.
+If the request cannot be visualised, set "code" to an empty string and explain why in "message".`;
+}
+
+export function buildRepairPrompt(error: string): string {
+  return `The chart you returned failed to render in the sandbox with this error:
+
+${error}
+
+Fix the problem and return the complete corrected JSON object (same format: "message", "renderer", "title", "code"). You may switch to a more suitable renderer if that is the cleanest fix. Keep "message" addressed to the user about the chart (do not mention the error).`;
+}

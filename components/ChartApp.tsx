@@ -6,7 +6,9 @@ import Landing from "@/components/Landing";
 import Editor from "@/components/Editor";
 import { saveChart, getSavedCharts } from "@/lib/chartStorage";
 import { getApiKey, useHasApiKey } from "@/lib/apiKeyStorage";
-import { generateChart } from "@/lib/gemini";
+import { useTheme } from "next-themes";
+import { generateChart, type GenerationStage } from "@/lib/gemini";
+import { validateChart } from "@/lib/sandboxClient";
 import type { ChartOption, Message } from "@/lib/types";
 
 const HAS_ENTERED_KEY = "chartai_has_entered_editor";
@@ -51,6 +53,8 @@ export default function ChartApp() {
   const [messages, setMessages] = useState<Message[]>(loadMessages);
   const [currentOption, setCurrentOption] = useState<ChartOption>(loadOption);
   const [isLoading, setIsLoading] = useState(false);
+  const [stage, setStage] = useState<GenerationStage | null>(null);
+  const { resolvedTheme } = useTheme();
   const [hasEnteredEditor, setHasEnteredEditor] = useState(
     () =>
       localStorage.getItem(HAS_ENTERED_KEY) === "1" || messages.length > 0 || getSavedCharts().length > 0,
@@ -86,21 +90,28 @@ export default function ChartApp() {
       if (!apiKey) {
         throw new Error("Please enter your Gemini API key in Settings.");
       }
-      const { message, chartCode } = await generateChart({
+      const { message, chart } = await generateChart({
         apiKey,
         text: prompt,
         history,
         currentOption,
         attachedData,
+        onProgress: (s) => {
+          if (requestId === requestIdRef.current) setStage(s);
+        },
+        validate: async (spec) => {
+          const result = await validateChart(spec, resolvedTheme === "dark" ? "dark" : "light");
+          return result.ok ? null : result.error || "Unknown rendering error";
+        },
       });
       if (requestId !== requestIdRef.current) return;
 
-      const aiMsg: Message = { id: uuidv4(), role: "ai", text: message, chartOption: chartCode };
+      const aiMsg: Message = { id: uuidv4(), role: "ai", text: message, chartOption: chart };
       setMessages((prev) => [...prev, aiMsg]);
-      if (chartCode) {
-        setCurrentOption(chartCode);
+      if (chart) {
+        setCurrentOption(chart);
         try {
-          saveChart(chartCode, prompt.slice(0, 50));
+          saveChart(JSON.stringify(chart), chart.title || prompt.slice(0, 50));
         } catch (e) {
           console.warn("Failed to save chart", e);
         }
@@ -117,7 +128,10 @@ export default function ChartApp() {
       };
       setMessages((prev) => [...prev, errorMsg]);
     } finally {
-      if (requestId === requestIdRef.current) setIsLoading(false);
+      if (requestId === requestIdRef.current) {
+        setIsLoading(false);
+        setStage(null);
+      }
     }
   };
 
@@ -126,6 +140,7 @@ export default function ChartApp() {
     if (index === -1) return;
     requestIdRef.current++;
     setIsLoading(false);
+    setStage(null);
     const newMessages = messages.slice(0, index + 1);
     setMessages(newMessages);
 
@@ -143,6 +158,7 @@ export default function ChartApp() {
   const handleClear = () => {
     requestIdRef.current++;
     setIsLoading(false);
+    setStage(null);
     setMessages([]);
     setCurrentOption(null);
   };
@@ -160,6 +176,7 @@ export default function ChartApp() {
       messages={messages}
       currentOption={currentOption}
       isLoading={isLoading}
+      loadingStage={stage}
       onSendMessage={handleSendMessage}
       onRollback={handleRollback}
       onClear={handleClear}

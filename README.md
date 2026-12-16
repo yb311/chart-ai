@@ -1,13 +1,27 @@
 # ChartAI
 
-Describe a chart in plain language, or upload / paste data (CSV, TSV, Excel, ODS, JSON), and ChartAI uses Google Gemini to build an interactive [Apache ECharts](https://echarts.apache.org/) chart. Refine it in a chat, roll back to earlier versions, customize palette / background / font, and export a PNG.
+Describe a chart in plain language, or upload / paste data (CSV, TSV, Excel, ODS, JSON), and ChartAI uses Google Gemini to build an interactive visual — data charts, maps, 3D plots, flowcharts, mind maps, data tables and more. Refine it in a chat, roll back to earlier versions, customize palette / background / font, and export a PNG.
 
 ## Tech stack
 
 - Next.js 16 (App Router, Turbopack) · React 19 · TypeScript 6
 - Tailwind CSS 4
 - Google Gen AI SDK (`@google/genai`) — default model `gemini-4-hydrogen`
-- ECharts 6 (+ echarts-gl, echarts-wordcloud), rendered in a sandboxed iframe
+- Interactive renderers, loaded on demand in a sandboxed iframe (see below)
+
+## How charts are generated
+
+The model first picks the renderer that fits the request, then writes the chart for it:
+
+| Renderer | Library | Used for |
+| --- | --- | --- |
+| `echarts` | ECharts 6 + echarts-gl + echarts-wordcloud | Most data charts, maps, 3D, word clouds |
+| `plotly` | Plotly.js | Scientific / statistical plots, 3D surfaces, contours |
+| `diagram` | Cytoscape.js + ELK auto-layout | Flowcharts, org charts, mind maps, trees, networks (JSON spec: nodes + edges, no manual coordinates) |
+| `table` | Tabulator | Sortable, searchable data tables with formatted columns |
+| `html` | Any library from jsDelivr | Fallback for anything the others can't express (SVG only as a last resort) |
+
+Every generated chart is rendered off-screen first. If it throws, the error goes back to the model and it fixes its own code (up to 2 rounds) before you see it. Libraries are pinned in `public/sandbox/runtime.js`.
 
 ## Run locally
 
@@ -33,4 +47,4 @@ Optional: copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_GEMINI_MODEL`
 
 - Charts, conversation and chart defaults are stored in the browser's `localStorage`.
 - AI-generated chart code runs inside an iframe without `allow-same-origin`, so it cannot access the app's storage or API key.
-- The chart sandbox loads ECharts, map data and jQuery from public CDNs (jsDelivr), so the browser needs internet access.
+- The chart sandbox loads its chart libraries and map data from public CDNs (jsDelivr), so the browser needs internet access.

@@ -1,0 +1,269 @@
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg, transparent);
+  color: var(--text, #374151);
+  font-family: var(--font, ui-sans-serif, system-ui, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+#chart-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+#chart-error {
+  position: absolute;
+  inset: 0;
+  display: none;
+  z-index: 10;
+}
+.chartai-error {
+  color: #ef4444;
+  padding: 20px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: rgba(239, 68, 68, 0.05);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.chartai-error h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.chartai-error pre {
+  margin: 0;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  max-width: 90%;
+  max-height: 50%;
+  overflow: auto;
+  font-size: 12px;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.5);
+  border-radius: 4px;
+}
+
+/* ---------- Diagram ---------- */
+.chartai-diagram {
+  position: absolute;
+  inset: 0;
+}
+.chartai-diagram-title {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-weight: 700;
+  font-size: 16px;
+  pointer-events: none;
+  z-index: 2;
+  padding: 0 16px;
+}
+.chartai-diagram-tip {
+  position: absolute;
+  z-index: 3;
+  max-width: 260px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--tooltip-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+  display: none;
+}
+.chartai-diagram-tip b {
+  display: block;
+  margin-bottom: 2px;
+}
+
+/* ---------- Table ---------- */
+.chartai-table-wrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  gap: 10px;
+}
+.chartai-table-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.chartai-table-title {
+  font-weight: 700;
+  font-size: 16px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.chartai-table-search {
+  flex: 0 1 220px;
+  min-width: 140px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.chartai-table-search:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.chartai-table {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.chartai-table-wrap .tabulator {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text);
+}
+.chartai-table-wrap .tabulator .tabulator-header {
+  background: var(--header-bg);
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.chartai-table-wrap .tabulator .tabulator-header .tabulator-col {
+  background: transparent;
+  border-right: none;
+}
+.chartai-table-wrap .tabulator .tabulator-header .tabulator-col:hover {
+  background: var(--row-hover) !important;
+}
+.chartai-table-wrap .tabulator .tabulator-header .tabulator-col .tabulator-col-content {
+  padding: 10px 12px;
+}
+.chartai-table-wrap .tabulator .tabulator-header .tabulator-col .tabulator-col-content .tabulator-col-sorter .tabulator-arrow {
+  border-bottom-color: var(--muted);
+}
+.chartai-table-wrap .tabulator .tabulator-tableholder {
+  background: transparent;
+}
+.chartai-table-wrap .tabulator .tabulator-tableholder .tabulator-table {
+  background: transparent;
+  color: var(--text);
+}
+.chartai-table-wrap .tabulator-row {
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+  min-height: 38px;
+}
+.chartai-table-wrap .tabulator-row.tabulator-row-even {
+  background: var(--row-alt);
+}
+.chartai-table-wrap .tabulator-row.tabulator-selectable:hover,
+.chartai-table-wrap .tabulator-row:hover {
+  background: var(--row-hover) !important;
+}
+.chartai-table-wrap .tabulator-row .tabulator-cell {
+  border-right: none;
+  padding: 10px 12px;
+}
+.chartai-table-wrap .tabulator .tabulator-footer {
+  background: var(--header-bg);
+  color: var(--text);
+  border-top: 1px solid var(--border);
+}
+.chartai-table-wrap .tabulator .tabulator-footer .tabulator-calcs-holder {
+  background: var(--header-bg);
+  border-top: none;
+}
+.chartai-table-wrap .tabulator .tabulator-footer .tabulator-calcs-holder .tabulator-row {
+  background: var(--header-bg) !important;
+  font-weight: 600;
+}
+.chartai-table-wrap .tabulator .tabulator-footer .tabulator-page {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.chartai-table-wrap .tabulator .tabulator-footer .tabulator-page.active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.chartai-table-wrap .tabulator .tabulator-footer .tabulator-page:not(.disabled):hover {
+  background: var(--row-hover);
+  color: var(--text);
+}
+.chartai-table-wrap .tabulator-row .tabulator-cell.tabulator-row-header,
+.chartai-table-wrap .tabulator-group {
+  background: var(--header-bg) !important;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+.chartai-table-wrap .tabulator-group span {
+  color: var(--muted);
+  margin-left: 6px;
+}
+.chartai-table-wrap .chartai-pos {
+  color: #16a34a;
+}
+.chartai-table-wrap .chartai-neg {
+  color: #dc2626;
+}
+.chartai-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.chartai-bar {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+  margin-top: 5px;
+}
+.chartai-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+}
+
+/* ---------- Free-form HTML ---------- */
+.chartai-html {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import type { ChartOption, Message } from "@/lib/types";
 import type { SendMessageOptions } from "./ChartApp";
+import type { GenerationStage } from "@/lib/gemini";
 import ChatPanel from "./ChatPanel";
 import ChartPanel from "./ChartPanel";
 import ChartsPanel from "./ChartsPanel";
@@ -12,6 +13,7 @@ interface EditorProps {
   messages: Message[];
   currentOption: ChartOption;
   isLoading: boolean;
+  loadingStage?: GenerationStage | null;
   onSendMessage: (text: string, options?: SendMessageOptions) => void;
   onRollback: (messageId: string) => void;
   onClear: () => void;
@@ -34,6 +36,7 @@ export default function Editor({
   messages,
   currentOption,
   isLoading,
+  loadingStage,
   onSendMessage,
   onRollback,
   onClear,
@@ -54,66 +57,59 @@ export default function Editor({
     if (typeof window !== "undefined") localStorage.setItem(SIDEBAR_VIEW_KEY, v);
   };
 
+  const NAV_ITEMS: { view: SidebarView; icon: string; label: string; short: string }[] = [
+    { view: "chat", icon: "chat", label: "Chat", short: "Chat" },
+    { view: "charts", icon: "folder_open", label: "Saved Charts", short: "Saved" },
+    { view: "settings", icon: "settings", label: "Settings", short: "Settings" },
+  ];
+
   return (
-    <div className="flex h-[100dvh] w-full overflow-hidden bg-background-light dark:bg-background-dark text-stone-900 dark:text-stone-100">
-      {/* Left Sidebar */}
-      <aside className="w-16 h-full bg-white dark:bg-surface-dark border-r border-stone-200 dark:border-border-dark flex flex-col items-center py-6 gap-6 shrink-0 z-20 shadow-[4px_0_24px_rgba(0,0,0,0.04)] dark:shadow-none">
-        <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/25">
+    <div className="flex flex-col-reverse md:flex-row h-[100dvh] w-full overflow-hidden bg-background-light dark:bg-background-dark text-stone-900 dark:text-stone-100">
+      {/* Navigation: left sidebar on desktop, bottom tab bar on phones */}
+      <nav
+        aria-label="Main"
+        className="shrink-0 z-20 bg-white dark:bg-surface-dark border-t md:border-t-0 md:border-r border-stone-200 dark:border-border-dark flex md:flex-col items-center md:w-16 md:h-full md:py-6 md:gap-6 pb-[env(safe-area-inset-bottom)] md:pb-6 md:shadow-[4px_0_24px_rgba(0,0,0,0.04)] dark:shadow-none"
+      >
+        <div className="hidden md:flex size-10 bg-primary rounded-xl items-center justify-center shadow-lg shadow-primary/25">
           <span className="material-symbols-outlined text-white text-[24px]">bar_chart_4_bars</span>
         </div>
-        <div className="flex flex-col gap-2 mt-4 w-full px-2">
-          <button
-            onClick={() => setSidebarViewAndStore("chat")}
-            className={`group flex items-center justify-center p-2.5 rounded-xl relative transition-all duration-200 ${
-              sidebarView === "chat"
-                ? "bg-primary/10 dark:bg-primary/20 text-primary"
-                : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-border-dark"
-            }`}
-            title="Chat"
-          >
-            <span className="material-symbols-outlined text-[24px]">chat</span>
-            <div className="absolute left-full ml-3 px-2.5 py-1.5 bg-stone-800 dark:bg-stone-800 text-white text-xs font-medium rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50 shadow-lg">
-              Chat
-            </div>
-          </button>
-          <button
-            onClick={() => setSidebarViewAndStore("charts")}
-            className={`group flex items-center justify-center p-2.5 rounded-xl relative transition-all duration-200 ${
-              sidebarView === "charts"
-                ? "bg-primary/10 dark:bg-primary/20 text-primary"
-                : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-border-dark"
-            }`}
-            title="Saved Charts"
-          >
-            <span className="material-symbols-outlined text-[24px]">folder_open</span>
-            <div className="absolute left-full ml-3 px-2.5 py-1.5 bg-stone-800 dark:bg-stone-800 text-white text-xs font-medium rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50 shadow-lg">
-              Saved Charts
-            </div>
-          </button>
-          <button
-            onClick={() => setSidebarViewAndStore("settings")}
-            className={`group flex items-center justify-center p-2.5 rounded-xl relative transition-all duration-200 ${
-              sidebarView === "settings"
-                ? "bg-primary/10 dark:bg-primary/20 text-primary"
-                : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-border-dark"
-            }`}
-            title="Settings"
-          >
-            <span className="material-symbols-outlined text-[24px]">settings</span>
-            <div className="absolute left-full ml-3 px-2.5 py-1.5 bg-stone-800 dark:bg-stone-800 text-white text-xs font-medium rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50 shadow-lg">
-              Settings
-            </div>
-          </button>
+        <div className="flex md:flex-col w-full md:gap-2 md:mt-4 md:px-2">
+          {NAV_ITEMS.map((item) => {
+            const active = sidebarView === item.view;
+            return (
+              <button
+                key={item.view}
+                onClick={() => setSidebarViewAndStore(item.view)}
+                className={`group flex-1 md:flex-none flex flex-col items-center justify-center gap-0.5 py-2 md:p-2.5 md:rounded-xl relative transition-all duration-200 ${
+                  active
+                    ? "text-primary md:bg-primary/10 md:dark:bg-primary/20"
+                    : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white md:hover:bg-stone-100 md:dark:hover:bg-border-dark"
+                }`}
+                title={item.label}
+                aria-label={item.label}
+                aria-current={active ? "page" : undefined}
+              >
+                <span className={`material-symbols-outlined text-[24px] ${active ? "[font-variation-settings:'FILL'_1]" : ""} md:[font-variation-settings:'FILL'_0]`}>
+                  {item.icon}
+                </span>
+                <span className="md:hidden text-[11px] font-medium leading-none">{item.short}</span>
+                <div className="hidden md:block absolute left-full ml-3 px-2.5 py-1.5 bg-stone-800 text-white text-xs font-medium rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50 shadow-lg">
+                  {item.label}
+                </div>
+              </button>
+            );
+          })}
         </div>
-      </aside>
+      </nav>
 
       {/* Chat Section - only when chat view */}
       {sidebarView === "chat" && (
         <>
-          <section className="flex-1 min-w-0 md:flex-none md:w-[380px] h-full flex flex-col border-r border-stone-200 dark:border-border-dark relative z-10 shrink-0 shadow-xl md:shadow-none">
+          <section className="flex-1 min-w-0 min-h-0 md:flex-none md:w-[380px] h-full flex flex-col md:border-r border-stone-200 dark:border-border-dark relative z-10 shrink-0 shadow-xl md:shadow-none">
             <ChatPanel
               messages={messages}
               isLoading={isLoading}
+              loadingStage={loadingStage}
               onSendMessage={onSendMessage}
               onRollback={onRollback}
               onClear={onClear}
@@ -121,8 +117,8 @@ export default function Editor({
               onOpenSettings={() => setSidebarViewAndStore("settings")}
               mobileHeader={
                 isMobile ? (
-                  <div className="md:hidden p-4 pb-0 bg-background-light dark:bg-background-dark">
-                    <div className="bg-white dark:bg-surface-dark rounded-2xl shadow-floating dark:shadow-floating-dark border border-stone-200 dark:border-border-dark h-[45vh] min-h-[350px] flex flex-col">
+                  <div className="md:hidden px-3 pt-3 bg-background-light dark:bg-background-dark shrink-0">
+                    <div className="bg-white dark:bg-surface-dark rounded-2xl shadow-floating dark:shadow-floating-dark border border-stone-200 dark:border-border-dark h-[40dvh] min-h-[260px] max-h-[460px] flex flex-col overflow-hidden">
                       <ChartPanel currentOption={currentOption} />
                     </div>
                   </div>
@@ -130,7 +126,7 @@ export default function Editor({
               }
             />
           </section>
-          <div className="hidden md:flex flex-1 flex-col relative z-0 min-w-0">
+          <div className="hidden md:flex flex-1 flex-col relative z-0 min-w-0 min-h-0">
             {!isMobile && <ChartPanel currentOption={currentOption} />}
           </div>
         </>
@@ -138,7 +134,7 @@ export default function Editor({
 
       {/* Saved Charts - full page */}
       {sidebarView === "charts" && (
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           <ChartsPanel
             onSelectChart={(option) => {
               onSelectChart(option);
@@ -150,7 +146,7 @@ export default function Editor({
 
       {/* Settings - full page */}
       {sidebarView === "settings" && (
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           <SettingsPanel />
         </div>
       )}

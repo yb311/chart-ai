@@ -5,6 +5,14 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Message } from "@/lib/types";
 import type { SendMessageOptions } from "./ChartApp";
+import type { GenerationStage } from "@/lib/gemini";
+
+const STAGE_LABELS: Record<GenerationStage, string> = {
+  research: "Looking up data…",
+  design: "Designing the chart…",
+  check: "Checking the result…",
+  repair: "Fixing a rendering issue…",
+};
 import { useTheme } from "next-themes";
 import { Send, User, Bot, RotateCcw, X } from "lucide-react";
 import UploadIcon from "./UploadIcon";
@@ -14,6 +22,7 @@ import { parseTableFile, TABLE_FILE_ACCEPT } from "@/lib/parseTable";
 interface ChatPanelProps {
   messages: Message[];
   isLoading: boolean;
+  loadingStage?: GenerationStage | null;
   onSendMessage: (text: string, options?: SendMessageOptions) => void;
   onRollback: (messageId: string) => void;
   onClear: () => void;
@@ -25,6 +34,7 @@ interface ChatPanelProps {
 export default function ChatPanel({
   messages,
   isLoading,
+  loadingStage,
   onSendMessage,
   onRollback,
   onClear,
@@ -131,7 +141,7 @@ export default function ChatPanel({
   return (
     <div className="flex flex-col h-full overflow-hidden bg-white dark:bg-surface-dark">
       {/* Header */}
-      <div className="h-16 flex items-center justify-between px-5 border-b border-stone-200 dark:border-border-dark bg-white dark:bg-surface-dark shrink-0">
+      <div className="h-12 md:h-16 flex items-center justify-between px-4 md:px-5 border-b border-stone-200 dark:border-border-dark bg-white dark:bg-surface-dark shrink-0">
         <h2 className="font-display text-stone-900 dark:text-white font-bold text-lg tracking-tight">AI Assistant</h2>
         <button
           onClick={onClear}
@@ -143,11 +153,11 @@ export default function ChatPanel({
       </div>
 
       {/* Chat Messages Area */}
-      <div className="flex-1 overflow-y-auto scrollbar-hide bg-background-light dark:bg-background-dark flex flex-col">
-        {mobileHeader}
-        <div className="px-4 py-6 space-y-6 flex-1">
+      {mobileHeader}
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-hide bg-background-light dark:bg-background-dark flex flex-col">
+        <div className="px-3 md:px-4 py-4 md:py-6 space-y-5 md:space-y-6 flex-1">
           {messages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center px-4 min-h-[200px]">
+            <div className="h-full flex flex-col items-center justify-center text-center px-4 min-h-[140px] md:min-h-[200px]">
               <div className="w-16 h-16 bg-primary/10 dark:bg-primary/20 rounded-2xl flex items-center justify-center mb-4 text-primary">
                 <Bot size={32} />
               </div>
@@ -215,6 +225,9 @@ export default function ChatPanel({
                   <div className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
                   <div className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
                   <div className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+                  {loadingStage && (
+                    <span className="ml-1.5 text-xs font-medium text-stone-500 dark:text-stone-400">{STAGE_LABELS[loadingStage]}</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -224,7 +237,7 @@ export default function ChatPanel({
       </div>
 
       {/* Input Area */}
-      <div className="p-4 bg-white dark:bg-surface-dark z-10 border-t border-stone-200 dark:border-border-dark">
+      <div className="p-3 md:p-4 bg-white dark:bg-surface-dark z-10 border-t border-stone-200 dark:border-border-dark">
         {showApiKeyBanner && !hasApiKey && (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800/50 bg-primary-muted/50 dark:bg-primary/10 px-3 py-2">
             <p className="text-xs font-medium text-stone-700 dark:text-stone-200">Please enter your API key to continue.</p>
@@ -270,7 +283,7 @@ export default function ChatPanel({
           <div className="flex-1 min-w-0 flex flex-col">
             <textarea
               ref={textareaRef}
-              className="flex-1 bg-transparent text-stone-900 dark:text-white text-[15px] placeholder:text-stone-400 outline-none resize-none py-2.5 min-h-[44px] max-h-[120px] scrollbar-hide"
+              className="flex-1 bg-transparent text-stone-900 dark:text-white text-base md:text-[15px] placeholder:text-stone-400 outline-none resize-none py-2.5 min-h-[44px] max-h-[120px] scrollbar-hide"
               placeholder={getAttachedData() ? `Attached: ${getAttachedData()?.name}` : "Modify chart or ask…"}
               value={input}
               onChange={handleInput}
@@ -305,8 +318,8 @@ export default function ChatPanel({
             <Send size={20} className={(input.trim() || getAttachedData()) && !isLoading ? "ml-0.5" : ""} />
           </button>
         </div>
-        <div className="text-center mt-3">
-          <p className="text-xs text-stone-500 dark:text-stone-400 font-medium">AI can make mistakes. Verify important data.</p>
+        <div className="text-center mt-2 md:mt-3">
+          <p className="text-[11px] md:text-xs text-stone-500 dark:text-stone-400 font-medium">AI can make mistakes. Verify important data.</p>
         </div>
       </div>
     </div>

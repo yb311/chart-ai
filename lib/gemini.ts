@@ -1,5 +1,8 @@
 import { GoogleGenAI, type Content, type GenerateContentParameters } from "@google/genai";
-import type { ChartOption, Message } from "@/lib/types";
+import type { ChartOption, ChartSpec, Message, RendererType } from "@/lib/types";
+import { RENDERERS } from "@/lib/types";
+import { normalizeChart } from "@/lib/chartSpec";
+import { NO_NEW_DATA, buildChartPrompt, buildDataPrompt, buildRepairPrompt } from "@/lib/prompts";
 
 /** Default model: Gemini 4 Hydrogen — Google's fast, cost-efficient tier (successor to Gemini Flash). */
 export const DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
@@ -33,8 +36,10 @@ async function generateWithFallback(ai: GoogleGenAI, params: Omit<GenerateConten
   }
 }
 
-const NO_NEW_DATA = "NO_NEW_DATA_NEEDED";
 const MAX_HISTORY = 20;
+const MAX_REPAIRS = 2;
+
+export type GenerationStage = "research" | "design" | "check" | "repair";
 
 export type GenerateChartParams = {
   apiKey: string;
@@ -43,11 +48,15 @@ export type GenerateChartParams = {
   currentOption: ChartOption;
   attachedData?: string;
   useWebSearch?: boolean;
+  /** Called as the pipeline moves between stages (for progress UI). */
+  onProgress?: (stage: GenerationStage) => void;
+  /** Renders the chart off-screen and returns an error message if it fails. */
+  validate?: (spec: ChartSpec) => Promise<string | null>;
 };
 
 export type GenerateChartResult = {
   message: string;
-  chartCode: string | null;
+  chart: ChartSpec | null;
 };
 
 function toHistoryContents(history: Message[]): Content[] {
@@ -61,11 +70,6 @@ function toHistoryContents(history: Message[]): Content[] {
   // The conversation should start with a user turn.
   while (contents.length > 0 && contents[0].role !== "user") contents.shift();
   return contents;
-}
-
-function stringifyOption(option: ChartOption): string {
-  if (!option) return "None";
-  return typeof option === "string" ? option : JSON.stringify(option, null, 2);
 }
 
 function stripCodeFence(text: string, langs: string): string {
@@ -88,63 +92,39 @@ export function parseModelJson(text: string): Record<string, unknown> {
   }
 }
 
-function buildDataPrompt(text: string): string {
-  return `The user wants to create or modify a chart.
-User request: "${text}"
-
-If the user is asking for data (e.g., "population of US states", "tech stock prices", "GDP of European countries"), use Google Search to find the most accurate and up-to-date data.
-Summarize the data clearly so it can be used to build a chart.
-If the user is just asking to modify the existing chart (e.g., "change color to red", "make it a pie chart"), just reply with exactly "${NO_NEW_DATA}".`;
-}
-
-function buildChartPrompt(text: string, data: string | null, currentOption: ChartOption): string {
-  return `You are an expert data visualization assistant using Apache ECharts 6.
-The user wants to create or modify a chart.
-
-User request: "${text}"
-
-${data ? `Here is the data (tab-separated tables have the header in the first row):\n${data}\n` : ""}
-
-Current ECharts option code (if any):
-${stringifyOption(currentOption)}
-
-Your task is to generate a valid JSON object containing:
-1. "message": A friendly response to the user explaining what you did. Reply in the same language the user wrote in.
-2. "echartsOptionCode": A string containing the raw JavaScript code to generate the chart.
-   - CRITICAL: When the user does not specify otherwise, use the **most standard** chart type for the data. Do NOT add any extra elements (e.g., extra legends, annotations, markLine, markPoint, dataZoom, graphic, custom decorations) unless the user explicitly requests them. Keep the chart minimal and standard.
-   - The code MUST declare a variable named \`option\` containing the ECharts option object.
-   - DO NOT include \`myChart.setOption(option)\`, the sandbox will handle that.
-   - You CAN use JavaScript functions (e.g., for formatters).
-   - Always include a short, descriptive \`title.text\`.
-   - For MAP charts: The sandbox auto-loads all map GeoJSON. Just set \`series[].map\` or \`geo.map\` to one of these names:
-     * \`"world"\` — world map with all countries (feature names: "China", "United States", "Russia", "Japan", "France", "Germany", "Brazil", "India", "United Kingdom", "Australia", "Korea", etc.)
-     * \`"china"\` — China provinces map (feature names: "北京", "上海", "广东", "浙江", etc.)
-     * \`"USA"\` — US states map (feature names: "Alabama", "Alaska", "California", "Texas", "New York", etc.)
-     * Province names like \`"beijing"\`, \`"shanghai"\`, \`"guangdong"\`, etc. for individual Chinese province maps
-     * Any country English name like \`"Iceland"\`, \`"Brazil"\`, \`"France"\`, \`"Ireland"\`, \`"Switzerland"\`, \`"Uruguay"\` — all 200+ countries supported with subdivision data
-     CRITICAL: Do NOT use \`$.get\`, \`fetch\`, or \`echarts.registerMap\` to load map data. The sandbox handles it automatically. Just set the map name in the option.
-     CRITICAL for map data: The \`data\` array must use the EXACT region names from the map. For USA use state names (Alabama, California). For China use province names (北京, 广东). For UK use: \`[{name: "England", value: 100}, {name: "Scotland", value: 80}, {name: "Wales", value: 50}, {name: "Northern Ireland", value: 30}]\` — NOT "United Kingdom" as one region. For other countries, use the subdivision names (states/provinces/regions) from the map.
-   - You CAN use \`$.get\` or \`fetch\` for non-map data (like CSV, JSON data files).
-   - Make it look beautiful and modern.
-   - IMPORTANT: Do not hardcode text colors, line colors, or background colors. The chart will be rendered in a sandbox that automatically handles dark/light mode. If you must specify colors, use variables or check the theme. The sandbox will inject a \`theme\` variable ('dark' or 'light'). Use \`theme === 'dark'\` to adjust colors if necessary, but prefer letting ECharts handle it automatically.
-   - For PIE/DOUGHNUT charts: use \`avoidLabelOverlap: true\`, \`labelLayout: { moveOverlap: 'shiftY', hideOverlap: false }\`, and \`label: { overflow: 'break', width: 90 }\` to prevent label crowding and text overlap. Prefer \`position: 'outside'\` for labels when there are many segments.
-   - PIE vs DONUT: Use **solid pie chart** (实心饼图) as DEFAULT: \`radius: '60%'\` or \`radius: ['0%', '60%']\`. Use **donut/ring chart** (环形图) ONLY when user explicitly says "环形图", "donut", "doughnut", or "空心". When user says "饼图", "比例", "占比", "pie chart" without specifying ring/donut, always use solid pie.
-   - If the request cannot be charted, set "echartsOptionCode" to an empty string and explain why in "message".
-
-IMPORTANT: Return ONLY the JSON object. Do not include any markdown formatting like \`\`\`json or \`\`\`.`;
-}
-
 const CHART_RESPONSE_SCHEMA = {
   type: "object",
   properties: {
-    message: { type: "string", description: "Friendly reply to the user explaining what was done." },
-    echartsOptionCode: {
-      type: "string",
-      description: "JavaScript code that declares a variable named `option` holding the ECharts option.",
-    },
+    message: { type: "string", description: "Short friendly reply to the user explaining what was made." },
+    renderer: { type: "string", enum: RENDERERS, description: "Which renderer draws the chart." },
+    title: { type: "string", description: "Short chart title." },
+    code: { type: "string", description: "Code or JSON spec for the chosen renderer." },
   },
-  required: ["message", "echartsOptionCode"],
+  required: ["message", "renderer", "title", "code"],
 };
+
+/** Turn the model's JSON into a chart spec (or null when no chart was produced). */
+function toResult(parsed: Record<string, unknown>): GenerateChartResult {
+  const renderer = (
+    RENDERERS.includes(parsed.renderer as RendererType) ? parsed.renderer : "echarts"
+  ) as RendererType;
+  let code: unknown = parsed.code ?? parsed.echartsOptionCode ?? parsed.echartsOption ?? "";
+  if (code && typeof code === "object") code = JSON.stringify(code);
+  let codeStr = typeof code === "string" ? code : "";
+  codeStr =
+    renderer === "html"
+      ? stripCodeFence(codeStr, "html")
+      : stripCodeFence(codeStr, renderer === "diagram" || renderer === "table" ? "json" : "javascript|js");
+
+  const title = typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim() : undefined;
+  const message =
+    typeof parsed.message === "string" && parsed.message.trim()
+      ? parsed.message
+      : codeStr
+        ? "Here is your chart."
+        : "I couldn't create a chart for that request.";
+  return { message, chart: codeStr ? { renderer, code: codeStr, title } : null };
+}
 
 function describeError(error: unknown): string {
   const raw = error instanceof Error ? error.message : typeof error === "string" ? error : JSON.stringify(error);
@@ -172,16 +152,20 @@ export async function generateChart({
   currentOption,
   attachedData,
   useWebSearch = true,
+  onProgress,
+  validate,
 }: GenerateChartParams): Promise<GenerateChartResult> {
   try {
     const ai = new GoogleGenAI({ apiKey });
     const historyContents = toHistoryContents(history);
+    const current = normalizeChart(currentOption);
 
     // Step 1: gather data (user-supplied, or looked up with Google Search).
     let data: string | null = null;
     if (attachedData) {
       data = attachedData;
     } else {
+      onProgress?.("research");
       const dataResponse = await generateWithFallback(ai, {
         contents: [...historyContents, { role: "user", parts: [{ text: buildDataPrompt(text) }] }],
         config: useWebSearch ? { tools: [{ googleSearch: {} }] } : {},
@@ -190,37 +174,37 @@ export async function generateChart({
       data = fetched && !fetched.includes(NO_NEW_DATA) ? fetched : null;
     }
 
-    // Step 2: build the chart as structured JSON.
-    const chartResponse = await generateWithFallback(ai, {
-      contents: [
-        ...historyContents,
-        { role: "user", parts: [{ text: buildChartPrompt(text, data, currentOption) }] },
-      ],
-      config: {
-        responseMimeType: "application/json",
-        responseJsonSchema: CHART_RESPONSE_SCHEMA,
-      },
-    });
+    // Step 2: design the chart as structured JSON.
+    onProgress?.("design");
+    const contents: Content[] = [
+      ...historyContents,
+      { role: "user", parts: [{ text: buildChartPrompt(text, data, current) }] },
+    ];
+    const config = { responseMimeType: "application/json", responseJsonSchema: CHART_RESPONSE_SCHEMA };
 
-    const resultText = chartResponse.text;
-    if (!resultText) {
-      const reason = chartResponse.promptFeedback?.blockReason || chartResponse.candidates?.[0]?.finishReason;
-      throw new Error(`No response from Gemini${reason ? ` (${reason})` : ""}. Please try again.`);
+    let result: GenerateChartResult | null = null;
+    for (let attempt = 0; attempt <= MAX_REPAIRS; attempt++) {
+      const response = await generateWithFallback(ai, { contents, config });
+      const resultText = response.text;
+      if (!resultText) {
+        const reason = response.promptFeedback?.blockReason || response.candidates?.[0]?.finishReason;
+        throw new Error(`No response from Gemini${reason ? ` (${reason})` : ""}. Please try again.`);
+      }
+      const candidate = toResult(parseModelJson(resultText));
+      result = candidate;
+      if (!candidate.chart || !validate) break;
+
+      // Step 3: render it off-screen; if it fails, send the error back for a fix.
+      onProgress?.("check");
+      const error = await validate(candidate.chart);
+      if (!error) break;
+      if (attempt === MAX_REPAIRS) break; // give up and show the last attempt (with its error)
+      onProgress?.("repair");
+      contents.push({ role: "model", parts: [{ text: resultText }] });
+      contents.push({ role: "user", parts: [{ text: buildRepairPrompt(error) }] });
     }
 
-    const parsed = parseModelJson(resultText);
-    let chartCode: unknown = parsed.echartsOptionCode ?? parsed.echartsOption ?? null;
-    if (chartCode && typeof chartCode === "object") chartCode = JSON.stringify(chartCode, null, 2);
-    const code = typeof chartCode === "string" ? stripCodeFence(chartCode, "javascript|js") : "";
-
-    const message =
-      typeof parsed.message === "string" && parsed.message.trim()
-        ? parsed.message
-        : code
-          ? "Here is your chart."
-          : "I couldn't generate a chart for that request.";
-
-    return { message, chartCode: code || null };
+    return result ?? { message: "I couldn't create a chart for that request.", chart: null };
   } catch (error) {
     throw new Error(describeError(error));
   }

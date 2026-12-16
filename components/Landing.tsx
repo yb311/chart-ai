@@ -17,9 +17,10 @@ interface LandingProps {
 
 const SUGGESTIONS = [
   "Sales growth Q3",
+  "User signup flowchart",
+  "World population map",
+  "Top 10 economies table",
   "User retention heatmap",
-  "Compare revenue vs expenses",
-  "Market share by region",
 ];
 
 const GEMINI_KEY_URL = "https://aistudio.google.com/apikey";
@@ -112,7 +113,7 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey: keyReady 
   const isDark = resolvedTheme === "dark";
 
   return (
-    <div className="bg-background-light dark:bg-background-dark text-stone-900 dark:text-stone-100 min-h-screen flex flex-col overflow-x-hidden transition-colors duration-300 relative">
+    <div className="bg-background-light dark:bg-background-dark text-stone-900 dark:text-stone-100 min-h-[100dvh] flex flex-col overflow-x-hidden transition-colors duration-300 relative">
       <div className="noise-overlay absolute inset-0 pointer-events-none z-[1]" aria-hidden />
 
       <header className="flex items-center justify-between whitespace-nowrap border-b border-stone-200/80 dark:border-border-dark px-6 py-4 md:px-10 sticky top-0 z-50 bg-background-light/90 dark:bg-background-dark/90 backdrop-blur-xl shrink-0 relative">
@@ -200,8 +201,8 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey: keyReady 
                   <p className="text-primary text-lg px-4 font-semibold">Drop file here...</p>
                 ) : (
                   <input
-                    className="w-full bg-transparent border-none focus:ring-0 text-stone-900 dark:text-white placeholder:text-stone-400 dark:placeholder-stone-500 text-lg px-4 outline-none font-body"
-                    placeholder={getAttachedData() ? `Attached: ${getAttachedData()?.name}` : "Describe a chart or drag a file here..."}
+                    className="w-full bg-transparent border-none focus:ring-0 text-stone-900 dark:text-white placeholder:text-stone-400 dark:placeholder-stone-500 text-base sm:text-lg px-3 sm:px-4 outline-none font-body"
+                    placeholder={getAttachedData() ? `Attached: ${getAttachedData()?.name}` : (typeof window !== "undefined" && window.innerWidth < 640 ? "Describe a chart..." : "Describe a chart or drag a file here...")}
                     type="text"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
@@ -233,7 +234,7 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey: keyReady 
             </form>
           </div>
 
-          <div className="mt-16 w-full flex flex-wrap justify-center gap-3">
+          <div className="mt-8 sm:mt-16 w-full flex flex-wrap justify-center gap-2 sm:gap-3">
             {SUGGESTIONS.map((text, i) => (
               <button
                 key={text}

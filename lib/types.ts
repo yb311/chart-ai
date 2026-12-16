@@ -1,9 +1,23 @@
+export type RendererType = "echarts" | "plotly" | "diagram" | "table" | "html";
+
+export const RENDERERS: RendererType[] = ["echarts", "plotly", "diagram", "table", "html"];
+
+/** A chart produced by the AI: which renderer draws it, and its code / JSON spec. */
+export type ChartSpec = {
+  renderer: RendererType;
+  code: string;
+  title?: string;
+};
+
+/**
+ * Stored chart value. New charts are ChartSpec objects; older data may be a plain
+ * ECharts code string or an ECharts option object.
+ */
+export type ChartOption = ChartSpec | string | Record<string, unknown> | null;
+
 export type Message = {
   id: string;
   role: "user" | "ai";
   text: string;
-  /** ECharts option: JavaScript code (string) declaring `option`, or a plain option object (legacy). */
   chartOption?: ChartOption;
 };
-
-export type ChartOption = string | Record<string, unknown> | null;
