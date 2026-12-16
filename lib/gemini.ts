@@ -1,11 +1,36 @@
-import { GoogleGenAI, type Content } from "@google/genai";
+import { GoogleGenAI, type Content, type GenerateContentParameters } from "@google/genai";
 import type { ChartOption, Message } from "@/lib/types";
 
 /** Default model: Gemini 4 Hydrogen — Google's fast, cost-efficient tier (successor to Gemini Flash). */
 export const DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
 
+// Set when the configured model turned out to be unavailable, so later requests skip it.
+let fallbackToDefault = false;
+
 export function getGeminiModel(): string {
+  if (fallbackToDefault) return DEFAULT_GEMINI_MODEL;
   return process.env.NEXT_PUBLIC_GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+}
+
+function isModelNotFound(error: unknown): boolean {
+  const raw = error instanceof Error ? error.message : String(error);
+  return /NOT_FOUND|\b404\b|model.*(not found|not supported)/i.test(raw);
+}
+
+/**
+ * Calls generateContent with the configured model. If that model is unavailable
+ * (e.g. an outdated NEXT_PUBLIC_GEMINI_MODEL), retries once with the default model.
+ */
+async function generateWithFallback(ai: GoogleGenAI, params: Omit<GenerateContentParameters, "model">) {
+  const model = getGeminiModel();
+  try {
+    return await ai.models.generateContent({ ...params, model });
+  } catch (error) {
+    if (model === DEFAULT_GEMINI_MODEL || !isModelNotFound(error)) throw error;
+    console.warn(`Gemini model "${model}" is unavailable; falling back to "${DEFAULT_GEMINI_MODEL}".`);
+    fallbackToDefault = true;
+    return await ai.models.generateContent({ ...params, model: DEFAULT_GEMINI_MODEL });
+  }
 }
 
 const NO_NEW_DATA = "NO_NEW_DATA_NEEDED";
@@ -129,8 +154,8 @@ function describeError(error: unknown): string {
   if (/RESOURCE_EXHAUSTED|\b429\b|quota/i.test(raw)) {
     return "Gemini rate limit or quota exceeded. Please wait a moment and try again.";
   }
-  if (/model.*not found|NOT_FOUND|\b404\b/i.test(raw)) {
-    return `The model "${getGeminiModel()}" is not available for this API key.`;
+  if (isModelNotFound(error)) {
+    return `The model "${getGeminiModel()}" is not available for this API key. (${raw.slice(0, 200)})`;
   }
   if (/Failed to fetch|NetworkError|network/i.test(raw)) {
     return "Network error while contacting Gemini. Please check your connection and try again.";
@@ -150,7 +175,6 @@ export async function generateChart({
 }: GenerateChartParams): Promise<GenerateChartResult> {
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const model = getGeminiModel();
     const historyContents = toHistoryContents(history);
 
     // Step 1: gather data (user-supplied, or looked up with Google Search).
@@ -158,8 +182,7 @@ export async function generateChart({
     if (attachedData) {
       data = attachedData;
     } else {
-      const dataResponse = await ai.models.generateContent({
-        model,
+      const dataResponse = await generateWithFallback(ai, {
         contents: [...historyContents, { role: "user", parts: [{ text: buildDataPrompt(text) }] }],
         config: useWebSearch ? { tools: [{ googleSearch: {} }] } : {},
       });
@@ -168,8 +191,7 @@ export async function generateChart({
     }
 
     // Step 2: build the chart as structured JSON.
-    const chartResponse = await ai.models.generateContent({
-      model,
+    const chartResponse = await generateWithFallback(ai, {
       contents: [
         ...historyContents,
         { role: "user", parts: [{ text: buildChartPrompt(text, data, currentOption) }] },
