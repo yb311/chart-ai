@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import UploadIcon from "./UploadIcon";
 
 interface UploadModalProps {
@@ -20,11 +22,20 @@ export default function UploadModal({
   onChooseFile,
   pasteInputId = "upload-modal-paste",
 }: UploadModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
-  return (
+  // Portal to <body> so the backdrop covers the whole app (nav bar, chart header),
+  // not just the stacking context of the panel that opened it.
+  return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-stone-900/50 dark:bg-black/60 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-stone-900/50 dark:bg-black/60 backdrop-blur-sm p-4 animate-fade-in"
       onClick={onClose}
     >
       <div
@@ -86,6 +97,7 @@ export default function UploadModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
