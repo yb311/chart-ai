@@ -29,7 +29,7 @@ export function normalizeChart(option: ChartOption | undefined): ChartSpec | nul
 
 /** Code to show in the "Raw Data" view (JSON specs pretty-printed). */
 export function displayCode(spec: ChartSpec): string {
-  if (spec.renderer === "diagram" || spec.renderer === "table") {
+  if (spec.renderer === "diagram" || spec.renderer === "table" || spec.renderer === "timeline") {
     try {
       return JSON.stringify(JSON.parse(spec.code), null, 2);
     } catch {

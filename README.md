@@ -19,7 +19,8 @@ The model first picks the renderer that fits the request, then writes the chart 
 | `plotly` | Plotly.js | Scientific / statistical plots, 3D surfaces, contours |
 | `diagram` | Cytoscape.js + ELK auto-layout | Flowcharts, org charts, mind maps, trees, networks (JSON spec: nodes + edges, no manual coordinates) |
 | `table` | Tabulator | Sortable, searchable data tables with formatted columns |
-| `html` | Any library from jsDelivr | Fallback for anything the others can't express (SVG only as a last resort) |
+| `timeline` | vis-timeline | Timelines, roadmaps, project schedules and Gantt charts (JSON spec: events / tasks with dates) |
+| `html` | An approved library (Chart.js, Leaflet, three.js, …) | Last resort for what the templates can't express (Venn diagrams, KPI dashboards, street maps, 3D scenes) |
 
 Every generated chart is rendered off-screen first. If it throws, the error goes back to the model and it fixes its own code (up to 2 rounds) before you see it. Libraries are pinned in `public/sandbox/runtime.js`.
 

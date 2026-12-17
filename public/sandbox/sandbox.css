@@ -267,3 +267,240 @@ body {
   inset: 0;
   overflow: auto;
 }
+
+/* ---------- Timeline / Gantt (vis-timeline) ---------- */
+.chartai-tl-wrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 12px 8px;
+  gap: 8px;
+}
+.chartai-tl-title {
+  font-weight: 700;
+  font-size: 16px;
+  text-align: center;
+  padding: 0 8px;
+}
+.chartai-tl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.chartai-tl-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.chartai-tl-legend-item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.chartai-tl-host {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.chartai-tl-wrap .vis-timeline {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-family: var(--font);
+  color: var(--text);
+  overflow: hidden;
+}
+.chartai-tl-wrap .vis-panel.vis-center,
+.chartai-tl-wrap .vis-panel.vis-left,
+.chartai-tl-wrap .vis-panel.vis-right,
+.chartai-tl-wrap .vis-panel.vis-top,
+.chartai-tl-wrap .vis-panel.vis-bottom {
+  border-color: var(--border);
+}
+.chartai-tl-wrap .vis-time-axis .vis-text {
+  color: var(--muted);
+  font-size: 12px;
+}
+.chartai-tl-wrap .vis-time-axis .vis-text.vis-major {
+  color: var(--text);
+  font-weight: 600;
+}
+.chartai-tl-wrap .vis-time-axis .vis-grid.vis-minor {
+  border-color: var(--border);
+  opacity: 0.6;
+}
+.chartai-tl-wrap .vis-time-axis .vis-grid.vis-major {
+  border-color: var(--border);
+}
+.chartai-tl-wrap .vis-labelset .vis-label {
+  color: var(--text);
+  border-bottom-color: var(--border);
+  font-size: 13px;
+}
+.chartai-tl-wrap .vis-labelset .vis-label .vis-inner {
+  padding: 6px 10px;
+  max-width: 180px;
+  white-space: normal;
+}
+.chartai-tl-wrap .vis-foreground .vis-group {
+  border-bottom-color: var(--border);
+}
+.chartai-tl-wrap .vis-item {
+  color: var(--text);
+  font-size: 12.5px;
+  border-width: 1.5px;
+}
+.chartai-tl-wrap .vis-item.vis-box {
+  border-radius: 10px;
+  padding: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+.chartai-tl-wrap .vis-item.vis-box .vis-item-content {
+  padding: 6px 10px;
+}
+.chartai-tl-wrap .vis-item.vis-range {
+  border-radius: 8px;
+}
+/* Let labels of short bars continue past the bar instead of being clipped. */
+.chartai-tl-wrap .vis-item.vis-range .vis-item-overflow {
+  overflow: visible;
+  border-radius: 7px;
+}
+.chartai-tl-wrap .vis-item.vis-range .vis-item-content {
+  padding: 5px 8px;
+  position: static;
+}
+.chartai-tl-wrap .vis-item.vis-dot {
+  border-width: 4px;
+  border-radius: 6px;
+}
+.chartai-tl-wrap .vis-item.vis-line {
+  border-left-width: 1.5px;
+}
+.chartai-tl-wrap .vis-item.vis-point .vis-item-content {
+  font-weight: 600;
+}
+.chartai-tl-wrap .vis-item.chartai-milestone .vis-dot {
+  border-radius: 2px;
+  transform: rotate(45deg);
+  border-width: 5px;
+}
+.chartai-tl-wrap .vis-item.vis-background .vis-item-content {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.chartai-tl-wrap .vis-item.vis-selected {
+  box-shadow: 0 0 0 2px var(--accent);
+  z-index: 2;
+}
+.chartai-tl-content {
+  position: relative;
+}
+/* In bars the progress fill is positioned against the whole bar (.vis-item-overflow). */
+.chartai-tl-wrap .vis-item.vis-range .chartai-tl-content {
+  position: static;
+}
+.chartai-tl-label {
+  position: relative;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chartai-tl-date {
+  color: var(--muted);
+  font-size: 11.5px;
+  margin-top: 1px;
+}
+
+.chartai-tl-wrap .vis-tooltip {
+  background: var(--tooltip-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  font-family: var(--font);
+  font-size: 12px;
+  padding: 8px 10px;
+  max-width: 280px;
+  white-space: normal;
+}
+.chartai-tl-tipdate {
+  color: var(--muted);
+  margin-top: 2px;
+}
+.chartai-tl-tipdesc {
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.chartai-tl-detail {
+  display: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  max-height: 32%;
+  overflow: auto;
+}
+.chartai-tl-detail-title {
+  font-weight: 700;
+}
+.chartai-tl-detail-meta {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.chartai-tl-detail-desc {
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+/* Narrow screens: compact cards (date is shown in the detail card on tap). */
+@media (max-width: 640px) {
+  .chartai-tl-wrap {
+    padding: 8px 6px 6px;
+    gap: 6px;
+  }
+  .chartai-tl-title {
+    font-size: 14px;
+  }
+  .chartai-tl-legend {
+    font-size: 11px;
+    gap: 4px 10px;
+  }
+  .chartai-tl-wrap .vis-item {
+    font-size: 11px;
+  }
+  .chartai-tl-wrap .vis-item.vis-box .vis-item-content {
+    padding: 3px 7px;
+  }
+  .chartai-tl-wrap .vis-item.vis-box .chartai-tl-date {
+    display: none;
+  }
+  .chartai-tl-wrap .vis-labelset .vis-label .vis-inner {
+    max-width: 90px;
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  .chartai-tl-wrap .vis-time-axis .vis-text {
+    font-size: 11px;
+  }
+}
+.chartai-tl-wrap .vis-item.vis-cluster {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  border-radius: 999px;
+  font-weight: 700;
+  min-width: 26px;
+  text-align: center;
+}
+.chartai-tl-wrap .vis-item.vis-cluster-line {
+  border-color: var(--accent);
+}
+.chartai-tl-wrap .vis-item.vis-cluster-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}

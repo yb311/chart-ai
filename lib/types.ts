@@ -1,6 +1,6 @@
-export type RendererType = "echarts" | "plotly" | "diagram" | "table" | "html";
+export type RendererType = "echarts" | "plotly" | "diagram" | "table" | "timeline" | "html";
 
-export const RENDERERS: RendererType[] = ["echarts", "plotly", "diagram", "table", "html"];
+export const RENDERERS: RendererType[] = ["echarts", "plotly", "diagram", "table", "timeline", "html"];
 
 /** A chart produced by the AI: which renderer draws it, and its code / JSON spec. */
 export type ChartSpec = {

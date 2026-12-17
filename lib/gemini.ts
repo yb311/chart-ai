@@ -114,7 +114,7 @@ function toResult(parsed: Record<string, unknown>): GenerateChartResult {
   codeStr =
     renderer === "html"
       ? stripCodeFence(codeStr, "html")
-      : stripCodeFence(codeStr, renderer === "diagram" || renderer === "table" ? "json" : "javascript|js");
+      : stripCodeFence(codeStr, renderer === "diagram" || renderer === "table" || renderer === "timeline" ? "json" : "javascript|js");
 
   const title = typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim() : undefined;
   const message =

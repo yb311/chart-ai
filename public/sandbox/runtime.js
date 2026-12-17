@@ -28,6 +28,8 @@
     cytoscapeElk: CDN + 'cytoscape-elk@2.4.0/dist/cytoscape-elk.js',
     tabulator: CDN + 'tabulator-tables@6.7.1/dist/js/tabulator.min.js',
     tabulatorCss: CDN + 'tabulator-tables@6.7.1/dist/css/tabulator_simple.min.css',
+    visTimeline: CDN + 'vis-timeline@8.6.0/standalone/umd/vis-timeline-graph2d.min.js',
+    visTimelineCss: CDN + 'vis-timeline@8.6.0/styles/vis-timeline-graph2d.min.css',
     htmlToImage: CDN + 'html-to-image@1.11.13/dist/html-to-image.js'
   };
 
@@ -37,6 +39,7 @@
     plotly: [['plotly']],
     diagram: [['cytoscape', 'elk'], ['cytoscapeElk']],
     table: [['tabulatorCss', 'tabulator', 'htmlToImage']],
+    timeline: [['visTimelineCss', 'visTimeline', 'htmlToImage']],
     html: [['htmlToImage']]
   };
 

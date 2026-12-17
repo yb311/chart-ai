@@ -16,11 +16,14 @@ Pick the renderer that gives the best INTERACTIVE result. Avoid hand-written SVG
 
 | renderer | use for | "code" contains |
 | --- | --- | --- |
-| "echarts" (default for data charts) | bar, line, area, pie/donut, scatter, bubble, radar, heatmap, calendar, candlestick/K-line, boxplot, funnel, gauge, sankey, chord-like graph, treemap, sunburst, tree, parallel, themeRiver, word cloud, choropleth maps, 3D (echarts-gl), Gantt (custom series) | JavaScript declaring \`option\` |
+| "echarts" (default for data charts) | bar, line, area, pie/donut, scatter, bubble, radar, heatmap, calendar, candlestick/K-line, boxplot, funnel, gauge, sankey, chord-like graph, treemap, sunburst, tree, parallel, themeRiver, word cloud, choropleth maps, 3D (echarts-gl) | JavaScript declaring \`option\` |
 | "plotly" | scientific / statistical charts: contour, 3D surface & mesh, violin, histogram2d, density, ternary, parallel categories, splom, waterfall with statistics, polar bar, financial OHLC with range slider | JavaScript declaring \`data\` (array) and \`layout\` |
 | "diagram" | flowcharts, process / workflow diagrams, decision trees, org charts, mind maps, hierarchies, state machines, system architecture, dependency / relationship networks, ER-like entity maps | JSON spec (see below) — layout is automatic |
 | "table" | when the user asks for a table, a ranking or a detailed comparison of many fields | JSON spec (see below) |
-| "html" | anything else: timelines, sequence diagrams, Venn diagrams, infographics, KPI dashboards, 3D scenes, custom visualisations | an HTML fragment that may load libraries from https://cdn.jsdelivr.net |
+| "timeline" | timelines, chronologies, histories, milestones, roadmaps, project schedules, Gantt charts | JSON spec (see below) |
+| "html" | ONLY when none of the above fits: Venn/Euler diagrams, KPI dashboards, street/tile maps with markers or routes, 3D scenes | an HTML fragment built on an approved library (see below) |
+
+Always prefer a template renderer (the first five). They are themed, interactive and exportable. "html" is a last resort.
 
 When modifying an existing chart, keep its renderer unless the user asks for a different kind of visual.
 
@@ -65,9 +68,27 @@ When modifying an existing chart, keep its renderer unless the user asks for a d
 - Column types: "text", "number", "integer", "percent" (value 12.5 means 12.5%), "currency", "change" (signed; green/red), "progress" (0–100 bar), "badge" (category pill), "boolean", "date".
 - Values must be raw numbers for numeric types (no units or thousands separators in the value).
 
-## "html" rules (escape hatch)
+## "timeline" spec (JSON)
+{
+  "kind": "timeline" | "gantt",
+  "title": "Short title",
+  "groups": [{ "id": "design", "label": "Design" }],
+  "items": [{ "label": "iPhone 3G", "start": "2008-07-11", "end": "optional", "group": "optional group id", "category": "optional", "description": "Optional detail shown on hover / tap", "type": "event" | "range" | "milestone" | "period", "progress": 0-100 }]
+}
+- Dates: ISO "YYYY-MM-DD", "YYYY-MM", or a year number (2007; negative for BC). Do NOT write "Q1 2024" or free text in date fields.
+- kind "timeline": events (no "end") become cards on the axis; use "category" to colour kinds of events (it adds a legend); "type": "period" draws a shaded background era (needs start and end). Use "groups" only for parallel tracks.
+- kind "gantt": one item per task with "start" and "end"; "groups" are rows (phases / teams / tasks). Without groups every task gets its own row. Use "type": "milestone" for single-day milestones and "progress" for completion.
+- Keep labels short (≤ 6 words; use "description" for detail) and in the user's language. No colours or coordinates.
+
+## "html" rules (last resort)
 - Return an HTML fragment (no <html>/<head>/<body>). Include a heading (<h2>) with the title.
-- Prefer canvas/WebGL/DOM-based libraries loaded with <script src="https://cdn.jsdelivr.net/npm/<pkg>@<version>/..."></script> (e.g. vis-timeline, Chart.js, three, leaflet, d3 for layouts). Hand-written SVG only as a last resort.
+- The visual MUST be drawn by one of these approved libraries. Load it with a <script>/<link> tag at this exact version:
+  - Chart.js 4: https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js (KPI sparklines, small multiples)
+  - chartjs-chart-venn 4: https://cdn.jsdelivr.net/npm/chartjs-chart-venn@4.3.7/build/index.umd.min.js (Venn / Euler, together with Chart.js)
+  - Leaflet 1.9: https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js + leaflet.css (street maps with markers, routes; OpenStreetMap tiles)
+  - three.js: https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js via <script type="module"> (3D scenes)
+  - ECharts 6 can also be used here: https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js
+- Do NOT draw charts, timelines or diagrams out of plain <div>s, CSS or hand-written SVG. HTML/CSS is only for layout around library-drawn visuals (headings, KPI numbers, captions).
 - \`window.chartai\` gives { theme, isDark, colors, background, textColor, mutedColor, borderColor, gridColor, fontFamily } — use these for styling. The container (#app) fills the frame; make the content responsive and readable on phones.
 - The frame is sandboxed: no cookies, localStorage, popups or alert().`;
 
@@ -90,7 +111,7 @@ ${RENDERER_GUIDE}
 ## Output
 Return ONLY a JSON object with:
 - "message": a short, friendly reply explaining what you made (same language as the user; markdown allowed).
-- "renderer": one of "echarts", "plotly", "diagram", "table", "html".
+- "renderer": one of "echarts", "plotly", "diagram", "table", "timeline", "html".
 - "title": a short title for the chart.
 - "code": the code or JSON spec for that renderer, as a string.
 If the request cannot be visualised, set "code" to an empty string and explain why in "message".`;
