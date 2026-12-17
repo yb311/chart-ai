@@ -51,20 +51,53 @@
     return { date: d, precision: precision };
   }
 
-  function formatDate(p, cjk) {
+  function formatDate(p, cjk, intl) {
     if (!p) return '';
     var d = p.date, y = d.getFullYear(), mo = d.getMonth() + 1, day = d.getDate();
     var yStr = y < 0 ? (cjk ? '公元前' + (-y) : (-y) + ' BC') : String(y);
     if (p.precision === 'year') return cjk && y >= 0 ? yStr + '年' : yStr;
-    if (p.precision === 'month') return cjk ? yStr + '年' + mo + '月' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short' });
+    if (p.precision === 'month') return cjk ? yStr + '年' + mo + '月' : d.toLocaleDateString(intl, { year: 'numeric', month: 'short' });
     if (cjk) {
       var s = yStr + '年' + mo + '月' + day + '日';
       if (p.precision === 'time') s += ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
       return s;
     }
     return p.precision === 'time'
-      ? d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-      : d.toLocaleDateString(undefined, { dateStyle: 'medium' });
+      ? d.toLocaleString(intl, { dateStyle: 'medium', timeStyle: 'short' })
+      : d.toLocaleDateString(intl, { dateStyle: 'medium' });
+  }
+
+  /**
+   * Pick the language for dates from the chart itself, never from the browser:
+   * vis-timeline only bundles a few moment locales and silently falls back to the
+   * last one loaded (Ukrainian) when the browser language is not among them.
+   * Sets s.cjk (numeric 年/月 formats), s.momentLocale (axis) and s.intl (tooltips).
+   */
+  function resolveLocale(s) {
+    var sample = JSON.stringify([s.title, s.groups.slice(0, 5), s.items.slice(0, 8)]);
+    var requested = typeof s.locale === 'string' ? s.locale.trim().toLowerCase().replace('_', '-') : '';
+    var base = requested.split('-')[0];
+    var available = (window.vis && vis.moment && vis.moment.locales) ? vis.moment.locales() : ['en'];
+
+    if (base === 'zh' || base === 'ja' || base === 'ko' || (!requested && CJK.test(sample))) {
+      var kana = /[\u3040-\u30ff]/.test(sample);
+      var lang = base || (kana ? 'ja' : /[\uac00-\ud7af]/.test(sample) ? 'ko' : 'zh');
+      if (lang === 'ko') {
+        // 年/月 formats are Chinese/Japanese; Korean keeps an English axis with Korean tooltips.
+        s.cjk = false; s.momentLocale = 'en'; s.intl = 'ko';
+        return;
+      }
+      s.cjk = true;
+      // CJK axis formats are fully numeric, so the moment locale only affects week numbers.
+      s.momentLocale = lang === 'ja' && available.indexOf('ja') >= 0 ? 'ja' : 'en';
+      s.intl = lang === 'zh' ? 'zh-CN' : lang;
+      return;
+    }
+    s.cjk = false;
+    if (requested && available.indexOf(requested) >= 0) s.momentLocale = requested;
+    else if (base && available.indexOf(base) >= 0) s.momentLocale = base;
+    else s.momentLocale = 'en';
+    s.intl = s.momentLocale === 'en' ? (requested && /^en(-|$)/.test(requested) ? requested : 'en') : s.momentLocale;
   }
 
   function parseSpec(code) {
@@ -77,7 +110,7 @@
     if (!s || !Array.isArray(s.items) || s.items.length === 0) throw new Error('Timeline spec must contain a non-empty "items" array.');
     s.kind = String(s.kind || 'timeline').toLowerCase() === 'gantt' ? 'gantt' : 'timeline';
     s.groups = Array.isArray(s.groups) ? s.groups.filter(Boolean) : [];
-    s.cjk = CJK.test(JSON.stringify([s.title, s.items.slice(0, 5)]));
+    resolveLocale(s);
     return s;
   }
 
@@ -143,7 +176,7 @@
       var classes = ['c' + ci];
       if (kind === 'milestone' || (s.kind === 'gantt' && visType === 'point')) classes.push('chartai-milestone');
 
-      var dateText = formatDate(start, s.cjk) + (end ? ' – ' + formatDate(end, s.cjk) : '');
+      var dateText = formatDate(start, s.cjk, s.intl) + (end ? ' – ' + formatDate(end, s.cjk, s.intl) : '');
       var progress = it.progress != null && !isNaN(+it.progress) ? Math.max(0, Math.min(100, +it.progress)) : null;
 
       var item = {
@@ -232,11 +265,19 @@
 
   function axisFormat(cjk) {
     if (!cjk) return undefined;
+    // Every scale is numeric so no locale-specific month/day names can leak in.
     return {
-      minorLabels: { day: 'D日', weekday: 'D日', week: 'w周', month: 'M月', year: 'YYYY年' },
-      majorLabels: { hour: 'M月D日', minute: 'M月D日 HH时', weekday: 'YYYY年M月', day: 'YYYY年M月', week: 'YYYY年M月', month: 'YYYY年', year: '' }
+      minorLabels: {
+        millisecond: 'SSS', second: 's秒', minute: 'HH:mm', hour: 'HH:mm',
+        weekday: 'D日', day: 'D日', week: 'D日', month: 'M月', year: 'YYYY年'
+      },
+      majorLabels: {
+        millisecond: 'HH:mm:ss', second: 'M月D日 HH:mm', minute: 'YYYY年M月D日', hour: 'YYYY年M月D日',
+        weekday: 'YYYY年M月', day: 'YYYY年M月', week: 'YYYY年M月', month: 'YYYY年', year: ''
+      }
     };
   }
+
 
   /** Fit all items, with some breathing room so edge labels are not clipped. */
   function fitWithPadding() {
@@ -309,6 +350,7 @@
         groupOrder: 'order',
         template: template,
         tooltip: { followMouse: true, overflowMethod: 'cap', delay: 150 },
+        locale: spec.momentLocale,
         format: axisFormat(spec.cjk),
         // Crowded timelines on small screens: merge nearby events into a counted bubble
         // that expands as you zoom in, instead of stacking cards out of view.

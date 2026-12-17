@@ -72,10 +72,12 @@ When modifying an existing chart, keep its renderer unless the user asks for a d
 {
   "kind": "timeline" | "gantt",
   "title": "Short title",
+  "locale": "en",
   "groups": [{ "id": "design", "label": "Design" }],
   "items": [{ "label": "iPhone 3G", "start": "2008-07-11", "end": "optional", "group": "optional group id", "category": "optional", "description": "Optional detail shown on hover / tap", "type": "event" | "range" | "milestone" | "period", "progress": 0-100 }]
 }
 - Dates: ISO "YYYY-MM-DD", "YYYY-MM", or a year number (2007; negative for BC). Do NOT write "Q1 2024" or free text in date fields.
+- "locale": the language of the labels as a BCP 47 tag ("en", "zh-CN", "ja", "de", ...). Month names on the axis follow it.
 - kind "timeline": events (no "end") become cards on the axis; use "category" to colour kinds of events (it adds a legend); "type": "period" draws a shaded background era (needs start and end). Use "groups" only for parallel tracks.
 - kind "gantt": one item per task with "start" and "end"; "groups" are rows (phases / teams / tasks). Without groups every task gets its own row. Use "type": "milestone" for single-day milestones and "progress" for completion.
 - Keep labels short (≤ 6 words; use "description" for detail) and in the user's language. No colours or coordinates.
