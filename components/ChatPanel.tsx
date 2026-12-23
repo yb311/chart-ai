@@ -14,7 +14,7 @@ const STAGE_LABELS: Record<GenerationStage, string> = {
   repair: "Fixing a rendering issue…",
 };
 import { useTheme } from "next-themes";
-import { Send, User, Bot, RotateCcw, X } from "lucide-react";
+import { Send, User, Bot, RotateCcw, X, Plus } from "lucide-react";
 import UploadIcon from "./UploadIcon";
 import UploadModal from "./UploadModal";
 import { parseTableFile, TABLE_FILE_ACCEPT } from "@/lib/parseTable";
@@ -148,7 +148,7 @@ export default function ChatPanel({
           className="text-stone-400 dark:text-stone-500 hover:text-stone-800 dark:hover:text-white transition-colors p-2 rounded-xl hover:bg-stone-100 dark:hover:bg-border-dark"
           title="New chat"
         >
-          <span className="material-symbols-outlined text-[22px]">add</span>
+          <Plus className="size-[22px]" aria-hidden />
         </button>
       </div>
 

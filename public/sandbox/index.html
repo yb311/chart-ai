@@ -4,6 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ChartAI sandbox</title>
+    <!-- Lets free-form charts write `import * as THREE from 'three'` (served from ./vendor). -->
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three@0.187.0/three.module.js",
+          "three/addons/": "./vendor/three@0.187.0/addons/"
+        }
+      }
+    </script>
     <link rel="stylesheet" href="./sandbox.css" />
     <script src="./runtime.js"></script>
   </head>

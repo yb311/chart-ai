@@ -35,14 +35,6 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${syne.variable} ${dmSans.variable}`}>
-      <head>
-        {/* Icon font (not supported by next/font); display=block avoids flashing icon names as text */}
-        {/* eslint-disable-next-line @next/next/no-page-custom-font, @next/next/google-font-display -- icon font must block */}
-        <link
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"
-          rel="stylesheet"
-        />
-      </head>
       <body suppressHydrationWarning className="font-body antialiased">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
           {children}

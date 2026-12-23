@@ -323,6 +323,8 @@
 
     const missingMaps = Array.from(requiredMaps).filter(m => !echarts.getMap(m));
     if (missingMaps.length > 0) {
+      // Map data is served by the app (scripts/vendor.mjs); public CDNs are fallbacks.
+      const LOCAL_MAPS = './vendor/maps';
       const CHINA_CDN = 'https://cdn.jsdelivr.net/npm/echarts-map@3.0.1/json';
       const ECHARTS_GEO = 'https://cdn.jsdelivr.net/gh/apache/echarts-examples@gh-pages/public/data/asset/geo';
       const COUNTRIES_CDN = 'https://cdn.jsdelivr.net/npm/echarts-countries-js@1.0.5';
@@ -980,6 +982,7 @@
       async function getWorldGeo() {
         if (worldCache) return worldCache;
         worldCache = await fetchJson([
+          LOCAL_MAPS + '/new-world.geojson',
           COUNTRIES_CDN + '/new-world.geojson',
           ECHARTS_GEO + '/world.json',
           CHINA_CDN + '/world.json'
@@ -996,13 +999,13 @@
 
           if (PROVINCE_ALIAS[norm] || PROVINCE_ALIAS[mapName]) {
             const province = PROVINCE_ALIAS[norm] || PROVINCE_ALIAS[mapName];
-            geoJson = await fetchJson([CHINA_CDN + '/province/' + province + '.json']);
+            geoJson = await fetchJson([LOCAL_MAPS + '/province/' + province + '.json', CHINA_CDN + '/province/' + province + '.json']);
           } else if (norm === 'hk' || norm === 'hongkong' || norm === '香港') {
-            geoJson = await fetchJson([ECHARTS_GEO + '/HK.json', CHINA_CDN + '/province/xianggang.json']);
+            geoJson = await fetchJson([LOCAL_MAPS + '/province/xianggang.json', ECHARTS_GEO + '/HK.json', CHINA_CDN + '/province/xianggang.json']);
           } else if (COUNTRY_MAPS[norm] || COUNTRY_MAPS[n]) {
             const sub = COUNTRY_MAPS[norm] || COUNTRY_MAPS[n];
             try {
-              await loadScript(COUNTRIES_JS + '/' + sub.script);
+              await loadScript(LOCAL_MAPS + '/countries/' + sub.script).catch(() => loadScript(COUNTRIES_JS + '/' + sub.script));
               const registered = echarts.getMap(sub.registeredAs);
               if (registered) geoJson = registered;
             } catch (e) { console.warn('Subdivision map load failed:', mapName, e); }

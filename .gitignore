@@ -6,3 +6,11 @@ coverage/
 .env*
 !.env.example
 *.tsbuildinfo
+
+# Chart libraries copied from node_modules by scripts/vendor.mjs
+/public/sandbox/vendor/
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/

@@ -1,5 +1,6 @@
 "use client";
 
+import { KeyRound, Sun, Moon, X, ArrowRight, CircleCheck } from "lucide-react";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useTheme } from "next-themes";
 import ChartLogo from "./ChartLogo";
@@ -131,7 +132,7 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey: keyReady 
                 : "text-primary dark:text-amber-400 bg-primary-muted dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50 border border-amber-200/60 dark:border-amber-800/50"
             }`}
           >
-            <span className="material-symbols-outlined text-[18px]">key</span>
+            <KeyRound className="size-[18px]" aria-hidden />
             <span className="hidden sm:inline">{keyReady ? "API Key" : "Enter API Key"}</span>
           </button>
           <button
@@ -140,7 +141,7 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey: keyReady 
             aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
             className="flex items-center justify-center w-10 h-10 rounded-xl hover:bg-stone-100 dark:hover:bg-surface-dark transition-colors text-stone-600 dark:text-stone-400"
           >
-            <span className="material-symbols-outlined text-[24px]">{isDark ? "light_mode" : "dark_mode"}</span>
+            {isDark ? <Sun className="size-6" aria-hidden /> : <Moon className="size-6" aria-hidden />}
           </button>
         </div>
       </header>
@@ -218,7 +219,7 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey: keyReady 
                   className="mr-1 p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
                   title="Remove attachment"
                 >
-                  <span className="material-symbols-outlined text-[18px]">close</span>
+                  <X className="size-[18px]" aria-hidden />
                 </button>
               )}
               <div className="pr-3">
@@ -228,7 +229,7 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey: keyReady 
                   className="h-12 px-6 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold flex items-center gap-2 transition-all duration-200 shadow-lg shadow-primary/25 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
                 >
                   <span className="hidden sm:inline">Generate</span>
-                  <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
+                  <ArrowRight className="size-5" aria-hidden />
                 </button>
               </div>
             </form>
@@ -287,7 +288,7 @@ export default function Landing({ onSendMessage, isLoading, hasApiKey: keyReady 
             />
             {keyReady && (
               <p className="mt-2 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
-                <span className="material-symbols-outlined text-[14px]">check_circle</span>
+                <CircleCheck className="size-3.5" aria-hidden />
                 Key configured
               </p>
             )}

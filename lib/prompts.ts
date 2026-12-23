@@ -84,12 +84,12 @@ When modifying an existing chart, keep its renderer unless the user asks for a d
 
 ## "html" rules (last resort)
 - Return an HTML fragment (no <html>/<head>/<body>). Include a heading (<h2>) with the title.
-- The visual MUST be drawn by one of these approved libraries. Load it with a <script>/<link> tag at this exact version:
-  - Chart.js 4: https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js (KPI sparklines, small multiples)
-  - chartjs-chart-venn 4: https://cdn.jsdelivr.net/npm/chartjs-chart-venn@4.3.7/build/index.umd.min.js (Venn / Euler, together with Chart.js)
-  - Leaflet 1.9: https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js + leaflet.css (street maps with markers, routes; OpenStreetMap tiles)
-  - three.js: https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js via <script type="module"> (3D scenes)
-  - ECharts 6 can also be used here: https://cdn.jsdelivr.net/npm/echarts@6.1.0/dist/echarts.min.js
+- The visual MUST be drawn by one of these approved libraries, which the app serves itself. Load them with exactly these relative paths (no other URLs or CDNs):
+  - Chart.js 4: <script src="./vendor/chart.js@4.6.3/chart.umd.min.js"></script> (KPI sparklines, small multiples)
+  - chartjs-chart-venn: <script src="./vendor/chartjs-chart-venn@4.3.7/index.umd.min.js"></script> after Chart.js (Venn / Euler diagrams)
+  - Leaflet 1.9: <link rel="stylesheet" href="./vendor/leaflet@1.9.4/leaflet.css"> + <script src="./vendor/leaflet@1.9.4/leaflet.js"></script> (street maps with markers or routes; OpenStreetMap tiles)
+  - three.js: <script type="module"> import * as THREE from 'three'; import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; </script> (3D scenes)
+  - ECharts 6: <script src="./vendor/echarts@6.1.0/echarts.min.js"></script>
 - Do NOT draw charts, timelines or diagrams out of plain <div>s, CSS or hand-written SVG. HTML/CSS is only for layout around library-drawn visuals (headings, KPI numbers, captions).
 - \`window.chartai\` gives { theme, isDark, colors, background, textColor, mutedColor, borderColor, gridColor, fontFamily } — use these for styling. The container (#app) fills the frame; make the content responsive and readable on phones.
 - The frame is sandboxed: no cookies, localStorage, popups or alert().`;

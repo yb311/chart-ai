@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartColumn, MessageSquareText, FolderOpen, Settings, type LucideIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import type { ChartOption, Message } from "@/lib/types";
 import type { SendMessageOptions } from "./ChartApp";
@@ -57,10 +58,10 @@ export default function Editor({
     if (typeof window !== "undefined") localStorage.setItem(SIDEBAR_VIEW_KEY, v);
   };
 
-  const NAV_ITEMS: { view: SidebarView; icon: string; label: string; short: string }[] = [
-    { view: "chat", icon: "chat", label: "Chat", short: "Chat" },
-    { view: "charts", icon: "folder_open", label: "Saved Charts", short: "Saved" },
-    { view: "settings", icon: "settings", label: "Settings", short: "Settings" },
+  const NAV_ITEMS: { view: SidebarView; icon: LucideIcon; label: string; short: string }[] = [
+    { view: "chat", icon: MessageSquareText, label: "Chat", short: "Chat" },
+    { view: "charts", icon: FolderOpen, label: "Saved Charts", short: "Saved" },
+    { view: "settings", icon: Settings, label: "Settings", short: "Settings" },
   ];
 
   return (
@@ -71,7 +72,7 @@ export default function Editor({
         className="shrink-0 z-20 bg-white dark:bg-surface-dark border-t md:border-t-0 md:border-r border-stone-200 dark:border-border-dark flex md:flex-col items-center md:w-16 md:h-full md:py-6 md:gap-6 pb-[env(safe-area-inset-bottom)] md:pb-6 md:shadow-[4px_0_24px_rgba(0,0,0,0.04)] dark:shadow-none"
       >
         <div className="hidden md:flex size-10 bg-primary rounded-xl items-center justify-center shadow-lg shadow-primary/25">
-          <span className="material-symbols-outlined text-white text-[24px]">bar_chart_4_bars</span>
+          <ChartColumn className="size-6 text-white" strokeWidth={2.25} aria-hidden />
         </div>
         <div className="flex md:flex-col w-full md:gap-2 md:mt-4 md:px-2">
           {NAV_ITEMS.map((item) => {
@@ -89,9 +90,11 @@ export default function Editor({
                 aria-label={item.label}
                 aria-current={active ? "page" : undefined}
               >
-                <span className={`material-symbols-outlined text-[24px] ${active ? "[font-variation-settings:'FILL'_1]" : ""} md:[font-variation-settings:'FILL'_0]`}>
-                  {item.icon}
-                </span>
+                <item.icon
+                  className={`size-6 ${active ? "fill-current/15 md:fill-none" : ""}`}
+                  strokeWidth={active ? 2.25 : 2}
+                  aria-hidden
+                />
                 <span className="md:hidden text-[11px] font-medium leading-none">{item.short}</span>
                 <div className="hidden md:block absolute left-full ml-3 px-2.5 py-1.5 bg-stone-800 text-white text-xs font-medium rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50 shadow-lg">
                   {item.label}

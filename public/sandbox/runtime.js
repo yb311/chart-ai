@@ -16,22 +16,30 @@
 (function () {
   'use strict';
 
+  // Libraries are served by the app itself (copied from node_modules by scripts/vendor.mjs);
+  // the public CDN is only a fallback. Versions here must match package.json
+  // (the build fails if a referenced vendor file is missing).
+  var VENDOR = './vendor/';
   var CDN = 'https://cdn.jsdelivr.net/npm/';
+  function lib(pkg, file, cdnFile) {
+    return [VENDOR + pkg + '/' + file, CDN + pkg + '/' + (cdnFile || file)];
+  }
   var LIBS = {
-    echarts: CDN + 'echarts@6.1.0/dist/echarts.min.js',
-    echartsGL: CDN + 'echarts-gl@2.1.0/dist/echarts-gl.min.js',
-    echartsWordcloud: CDN + 'echarts-wordcloud@2.1.0/dist/echarts-wordcloud.min.js',
-    jquery: CDN + 'jquery@4.1.0/dist/jquery.min.js',
-    plotly: CDN + 'plotly.js-dist-min@4.3.1/plotly.min.js',
-    cytoscape: CDN + 'cytoscape@3.35.1/dist/cytoscape.min.js',
-    elk: CDN + 'elkjs@0.12.2/lib/elk.bundled.js',
-    cytoscapeElk: CDN + 'cytoscape-elk@2.4.0/dist/cytoscape-elk.js',
-    tabulator: CDN + 'tabulator-tables@6.7.1/dist/js/tabulator.min.js',
-    tabulatorCss: CDN + 'tabulator-tables@6.7.1/dist/css/tabulator_simple.min.css',
-    visTimeline: CDN + 'vis-timeline@8.6.0/standalone/umd/vis-timeline-graph2d.min.js',
-    visTimelineCss: CDN + 'vis-timeline@8.6.0/styles/vis-timeline-graph2d.min.css',
-    htmlToImage: CDN + 'html-to-image@1.11.13/dist/html-to-image.js'
+    echarts: lib('echarts@6.1.0', 'echarts.min.js', 'dist/echarts.min.js'),
+    echartsGL: lib('echarts-gl@2.1.0', 'echarts-gl.min.js', 'dist/echarts-gl.min.js'),
+    echartsWordcloud: lib('echarts-wordcloud@2.1.0', 'echarts-wordcloud.min.js', 'dist/echarts-wordcloud.min.js'),
+    jquery: lib('jquery@4.1.0', 'jquery.min.js', 'dist/jquery.min.js'),
+    plotly: lib('plotly.js-dist-min@4.3.1', 'plotly.min.js'),
+    cytoscape: lib('cytoscape@3.35.1', 'cytoscape.min.js', 'dist/cytoscape.min.js'),
+    elk: lib('elkjs@0.12.2', 'elk.bundled.js', 'lib/elk.bundled.js'),
+    cytoscapeElk: lib('cytoscape-elk@2.4.0', 'cytoscape-elk.js', 'dist/cytoscape-elk.js'),
+    tabulator: lib('tabulator-tables@6.7.1', 'tabulator.min.js', 'dist/js/tabulator.min.js'),
+    tabulatorCss: lib('tabulator-tables@6.7.1', 'tabulator_simple.min.css', 'dist/css/tabulator_simple.min.css'),
+    visTimeline: lib('vis-timeline@8.6.0', 'vis-timeline-graph2d.min.js', 'standalone/umd/vis-timeline-graph2d.min.js'),
+    visTimelineCss: lib('vis-timeline@8.6.0', 'vis-timeline-graph2d.min.css', 'styles/vis-timeline-graph2d.min.css'),
+    htmlToImage: lib('html-to-image@1.11.13', 'html-to-image.js', 'dist/html-to-image.js')
   };
+
 
   // Libraries each renderer needs, loaded in order before the renderer script.
   var RENDERER_LIBS = {
@@ -55,9 +63,8 @@
   }
 
   var loaded = {};
-  function loadResource(url) {
-    if (loaded[url]) return loaded[url];
-    loaded[url] = new Promise(function (resolve, reject) {
+  function loadOne(url) {
+    return new Promise(function (resolve, reject) {
       var isCss = /\.css(\?|$)/.test(url);
       var el = document.createElement(isCss ? 'link' : 'script');
       if (isCss) {
@@ -69,12 +76,28 @@
       }
       el.onload = function () { resolve(); };
       el.onerror = function () {
-        delete loaded[url];
-        reject(new Error('Failed to load ' + url + '. Please check your network connection.'));
+        if (el.parentNode) el.parentNode.removeChild(el);
+        reject(new Error('Failed to load ' + url));
       };
       document.head.appendChild(el);
     });
-    return loaded[url];
+  }
+
+  /** Load a script/stylesheet; `urls` may be a list of mirrors tried in order. */
+  function loadResource(urls) {
+    var list = Array.isArray(urls) ? urls : [urls];
+    var key = list[0];
+    if (loaded[key]) return loaded[key];
+    loaded[key] = list.reduce(function (chain, url, i) {
+      return chain.catch(function (err) {
+        if (i > 0) console.warn((err && err.message) + ' — trying ' + url);
+        return loadOne(url);
+      });
+    }, Promise.reject(new Error('start'))).catch(function (err) {
+      delete loaded[key];
+      throw new Error((err && err.message) + '. Please check your network connection.');
+    });
+    return loaded[key];
   }
 
   function loadRenderer(name) {

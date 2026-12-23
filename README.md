@@ -43,9 +43,24 @@ Optional: copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_GEMINI_MODEL`
 | `npm run build` | Production build (`output: "standalone"`) |
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint |
+| `npm run vendor` | Copy the sandbox's chart libraries and map data from `node_modules` into `public/sandbox/vendor` (runs automatically before `dev` and `build`) |
+| `npm run test:e2e` | Playwright end-to-end tests against the production build (run `npm run build` first) |
+
+## Tests
+
+`e2e/` holds Playwright tests for every renderer, the generation pipeline (with a mocked Gemini API, so no key is needed), the self-repair loop, export, rollback, the mobile layout and the CDN fallback. Every test blocks requests to other hosts and fails if the app tries to reach one, so the suite also proves that the app works without any CDN.
+
+```bash
+npm run build
+npx playwright install chromium   # once
+npm run test:e2e
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, type-check, build and the e2e suite on every push to `main` and on pull requests.
 
 ## Notes
 
 - Charts, conversation and chart defaults are stored in the browser's `localStorage`.
 - AI-generated chart code runs inside an iframe without `allow-same-origin`, so it cannot access the app's storage or API key.
-- The chart sandbox loads its chart libraries and map data from public CDNs (jsDelivr), so the browser needs internet access.
+- The app serves the sandbox's chart libraries and map data itself (`public/sandbox/vendor`, versioned folders cached as immutable). jsDelivr is only a fallback if a local file fails to load. To upgrade a library, bump it in `package.json` and update its version in `public/sandbox/runtime.js` (and `lib/prompts.ts` / `public/sandbox/index.html` for the free-form libraries); the build fails if a referenced file is missing.
+- Calls to the Gemini API go straight from the browser to Google, so users need to be able to reach `generativelanguage.googleapis.com`.

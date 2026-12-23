@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import UploadIcon from "./UploadIcon";
@@ -55,7 +56,7 @@ export default function UploadModal({
             className="p-2 rounded-xl text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-border-dark transition-colors focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none"
             aria-label="Close"
           >
-            <span className="material-symbols-outlined text-[22px]">close</span>
+            <X className="size-[22px]" aria-hidden />
           </button>
         </div>
         <div className="p-6 space-y-4">
