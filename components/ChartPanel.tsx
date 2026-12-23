@@ -3,22 +3,27 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTheme } from "next-themes";
-import { BarChart3, Code, Download, RefreshCw, Settings2, X } from "lucide-react";
+import { BarChart3, Check, Code, Download, Link2, RefreshCw, Settings2, X } from "lucide-react";
 import ChartSandbox, { ChartSandboxRef } from "./ChartSandbox";
+import DataEditor from "./DataEditor";
+import { buildShareUrl } from "@/lib/share";
 import {
   getDefaultChartSettings,
   COLOR_PALETTES,
   BACKGROUND_COLORS,
   FONT_FAMILIES,
 } from "@/lib/chartSettings";
-import { displayCode, extractChartTitle, normalizeChart } from "@/lib/chartSpec";
-import type { ChartOption } from "@/lib/types";
+import { extractChartTitle, normalizeChart } from "@/lib/chartSpec";
+import type { ChartOption, ChartSpec } from "@/lib/types";
 
 interface ChartPanelProps {
   currentOption: ChartOption;
+  onEditChart: (spec: ChartSpec) => void;
 }
 
-export default function ChartPanel({ currentOption }: ChartPanelProps) {
+type ShareState = { status: "copied" } | { status: "manual"; url: string } | { status: "error"; message: string } | null;
+
+export default function ChartPanel({ currentOption, onEditChart }: ChartPanelProps) {
   const sandboxRef = useRef<ChartSandboxRef>(null);
   const [viewMode, setViewMode] = useState<"preview" | "raw">("preview");
   const [showSettings, setShowSettings] = useState(false);
@@ -30,6 +35,39 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
   const { theme, resolvedTheme } = useTheme();
   const spec = normalizeChart(currentOption);
   const chartTitle = extractChartTitle(currentOption);
+  const [share, setShare] = useState<ShareState>(null);
+
+  useEffect(() => {
+    if (share?.status !== "copied") return;
+    const t = setTimeout(() => setShare(null), 2200);
+    return () => clearTimeout(t);
+  }, [share]);
+
+  const handleShare = async () => {
+    if (!spec) return;
+    let url: string;
+    try {
+      url = await buildShareUrl({ ...spec, title: spec.title || chartTitle || undefined });
+    } catch (e) {
+      setShare({ status: "error", message: e instanceof Error ? e.message : "Could not create a link." });
+      return;
+    }
+    // Phones: the system share sheet. Elsewhere: copy to the clipboard.
+    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+      try {
+        await navigator.share({ title: chartTitle || "Chart", url });
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setShare({ status: "copied" });
+    } catch {
+      setShare({ status: "manual", url });
+    }
+  };
 
   const handleExportPNG = () => {
     if (sandboxRef.current) {
@@ -128,6 +166,8 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
           <div className="flex bg-stone-100 dark:bg-surface-dark p-1 rounded-xl border border-stone-200 dark:border-border-dark">
             <button
               onClick={() => setViewMode("preview")}
+              aria-label="Preview"
+              aria-pressed={viewMode === "preview"}
               className={`px-2 md:px-3 py-1 md:py-1.5 rounded-lg text-[11px] md:text-xs font-medium flex items-center gap-1 transition-all ${
                 viewMode === "preview"
                   ? "bg-white dark:bg-border-dark text-stone-900 dark:text-white shadow-sm"
@@ -139,6 +179,9 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
             </button>
             <button
               onClick={() => setViewMode("raw")}
+              aria-label="Edit data"
+              aria-pressed={viewMode === "raw"}
+              title="View and edit the chart's data"
               className={`px-2 md:px-3 py-1 md:py-1.5 rounded-lg text-[11px] md:text-xs font-medium flex items-center gap-1 transition-all ${
                 viewMode === "raw"
                   ? "bg-white dark:bg-border-dark text-stone-900 dark:text-white shadow-sm"
@@ -146,7 +189,7 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
               }`}
             >
               <Code size={14} />
-              <span className="hidden sm:inline whitespace-nowrap">Raw Data</span>
+              <span className="hidden sm:inline whitespace-nowrap">Data</span>
             </button>
           </div>
 
@@ -154,6 +197,15 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
 
           {/* Export Buttons */}
           <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
+            <button
+              onClick={handleShare}
+              disabled={!spec}
+              className="disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center w-7 h-7 md:w-8 md:h-8 rounded-xl bg-white dark:bg-surface-dark border border-stone-200 dark:border-border-dark text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-border-dark transition-all"
+              title="Copy share link"
+              aria-label="Share chart"
+            >
+              {share?.status === "copied" ? <Check size={14} className="text-green-600" /> : <Link2 size={14} />}
+            </button>
             <button
               onClick={() => setShowSettings(!showSettings)}
               className={`flex items-center justify-center w-7 h-7 md:w-8 md:h-8 rounded-xl transition-all ${
@@ -177,6 +229,31 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
             </button>
           </div>
         </div>
+
+        {share && (
+          <div
+            role="status"
+            className="absolute top-full right-3 md:right-6 mt-2 z-50 max-w-[calc(100%-1.5rem)] w-auto bg-white dark:bg-surface-dark border border-stone-200 dark:border-border-dark rounded-xl shadow-floating dark:shadow-floating-dark px-3 py-2 text-xs text-stone-700 dark:text-stone-200 animate-fade-in"
+          >
+            {share.status === "copied" && "Link copied. Anyone with it can view this chart."}
+            {share.status === "error" && <span className="text-red-600 dark:text-red-400">{share.message}</span>}
+            {share.status === "manual" && (
+              <div className="flex items-center gap-2">
+                <input
+                  readOnly
+                  aria-label="Share link"
+                  value={share.url}
+                  onFocus={(e) => e.currentTarget.select()}
+                  autoFocus
+                  className="w-56 md:w-72 bg-stone-100 dark:bg-background-dark rounded-lg px-2 py-1 font-mono text-[11px]"
+                />
+                <button onClick={() => setShare(null)} aria-label="Close" className="text-stone-400 hover:text-stone-600">
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Settings: popover on larger screens */}
         {showSettings && (
@@ -245,9 +322,18 @@ export default function ChartPanel({ currentOption }: ChartPanelProps) {
                 </div>
               )
             ) : (
-              <div className="absolute inset-0 overflow-auto p-4 md:p-6 bg-background-light dark:bg-background-dark text-stone-800 dark:text-stone-300 font-mono text-xs md:text-sm rounded-2xl">
-                <pre className="m-0 whitespace-pre-wrap break-all">{spec ? displayCode(spec) : ""}</pre>
-              </div>
+              spec ? (
+                <DataEditor
+                  key={`${spec.renderer}:${spec.code}`}
+                  spec={spec}
+                  onApply={(edited) => {
+                    onEditChart(edited);
+                    setViewMode("preview");
+                  }}
+                />
+              ) : (
+                <div className="absolute inset-0 flex items-center justify-center text-sm text-stone-400 dark:text-stone-500">No chart yet.</div>
+              )
             )}
           </div>
         </div>

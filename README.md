@@ -64,7 +64,10 @@ GitHub Actions (`.github/workflows/ci.yml`) runs lint, type-check, build and the
 ## Notes
 
 - Charts, conversation and chart defaults are stored in the browser's `localStorage`.
-- AI-generated chart code runs inside an iframe without `allow-same-origin`, so it cannot access the app's storage or API key.
+- AI-generated chart code runs inside an iframe without `allow-same-origin`, so it cannot access the app's storage or API key. The sandbox page also has a Content Security Policy that only allows the app's own files (plus the jsDelivr fallback and OpenStreetMap tiles), so a chart opened from someone else's link cannot send data anywhere.
+- **Share links** carry the whole chart, compressed, in the URL fragment (`/#c=…`). No server or database is involved, the fragment is never sent to the server, and the person opening the link doesn't need an API key.
+- **Data view**: the chart's JSON spec or code can be edited and re-drawn directly, without another AI request.
+- **Faster replies**: the reply text streams in while the chart is generated, and the web-search step is skipped for diagrams of a described process and for edits of the current chart.
 - The app serves the sandbox's chart libraries and map data itself (`public/sandbox/vendor`, versioned folders cached as immutable). jsDelivr is only a fallback if a local file fails to load. To upgrade a library, bump it in `package.json` and update its version in `public/sandbox/runtime.js` (and `lib/prompts.ts` / `public/sandbox/index.html` for the free-form libraries); the build fails if a referenced file is missing.
 - Calls to the Gemini API go straight from the browser to Google, so users need to be able to reach `generativelanguage.googleapis.com`.
 

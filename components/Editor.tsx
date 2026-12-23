@@ -2,7 +2,7 @@
 
 import { ChartColumn, MessageSquareText, FolderOpen, Settings, type LucideIcon } from "lucide-react";
 import { useState, useEffect } from "react";
-import type { ChartOption, Message } from "@/lib/types";
+import type { ChartOption, ChartSpec, Message } from "@/lib/types";
 import type { SendMessageOptions } from "./ChartApp";
 import type { GenerationStage } from "@/lib/gemini";
 import ChatPanel from "./ChatPanel";
@@ -15,6 +15,8 @@ interface EditorProps {
   currentOption: ChartOption;
   isLoading: boolean;
   loadingStage?: GenerationStage | null;
+  streamingText?: string | null;
+  onEditChart: (spec: ChartSpec) => void;
   onSendMessage: (text: string, options?: SendMessageOptions) => void;
   onRollback: (messageId: string) => void;
   onClear: () => void;
@@ -38,6 +40,8 @@ export default function Editor({
   currentOption,
   isLoading,
   loadingStage,
+  streamingText,
+  onEditChart,
   onSendMessage,
   onRollback,
   onClear,
@@ -113,6 +117,7 @@ export default function Editor({
               messages={messages}
               isLoading={isLoading}
               loadingStage={loadingStage}
+              streamingText={streamingText}
               onSendMessage={onSendMessage}
               onRollback={onRollback}
               onClear={onClear}
@@ -122,7 +127,7 @@ export default function Editor({
                 isMobile ? (
                   <div className="md:hidden px-3 pt-3 bg-background-light dark:bg-background-dark shrink-0">
                     <div className="bg-white dark:bg-surface-dark rounded-2xl shadow-floating dark:shadow-floating-dark border border-stone-200 dark:border-border-dark h-[40dvh] min-h-[260px] max-h-[460px] flex flex-col overflow-hidden">
-                      <ChartPanel currentOption={currentOption} />
+                      <ChartPanel currentOption={currentOption} onEditChart={onEditChart} />
                     </div>
                   </div>
                 ) : null
@@ -130,7 +135,7 @@ export default function Editor({
             />
           </section>
           <div className="hidden md:flex flex-1 flex-col relative z-0 min-w-0 min-h-0">
-            {!isMobile && <ChartPanel currentOption={currentOption} />}
+            {!isMobile && <ChartPanel currentOption={currentOption} onEditChart={onEditChart} />}
           </div>
         </>
       )}

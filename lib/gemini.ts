@@ -36,6 +36,88 @@ async function generateWithFallback(ai: GoogleGenAI, params: Omit<GenerateConten
   }
 }
 
+type GenerateParams = Omit<GenerateContentParameters, "model">;
+
+/**
+ * Like generateWithFallback, but streams: onText receives the accumulated text after
+ * every chunk. Returns the full text and the final chunk (for finish / block reasons).
+ */
+async function streamWithFallback(ai: GoogleGenAI, params: GenerateParams, onText: (text: string) => void) {
+  const run = async (model: string) => {
+    const stream = await ai.models.generateContentStream({ ...params, model });
+    let text = "";
+    let last: Awaited<ReturnType<typeof ai.models.generateContent>> | undefined;
+    for await (const chunk of stream) {
+      last = chunk;
+      const t = chunk.text;
+      if (t) {
+        text += t;
+        onText(text);
+      }
+    }
+    return { text, last };
+  };
+  const model = getGeminiModel();
+  try {
+    return await run(model);
+  } catch (error) {
+    if (model === DEFAULT_GEMINI_MODEL || !isModelNotFound(error)) throw error;
+    console.warn(`Gemini model "${model}" is unavailable; falling back to "${DEFAULT_GEMINI_MODEL}".`);
+    fallbackToDefault = true;
+    return await run(DEFAULT_GEMINI_MODEL);
+  }
+}
+
+/**
+ * Read a string property out of a JSON object that is still being streamed, e.g.
+ * '{"message": "Here is your ch' → 'Here is your ch'. Returns null until the key appears.
+ */
+export function partialJsonString(text: string, key: string): string | null {
+  const m = new RegExp(`"${key}"\\s*:\\s*"`).exec(text);
+  if (!m) return null;
+  const ESC: Record<string, string> = { n: "\n", t: "\t", r: "", b: "", f: "", '"': '"', "\\": "\\", "/": "/" };
+  let out = "";
+  let i = m.index + m[0].length;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '"') break;
+    if (c === "\\") {
+      const n = text[i + 1];
+      if (n === undefined) break;
+      if (n === "u") {
+        const hex = text.slice(i + 2, i + 6);
+        if (hex.length < 4) break;
+        out += String.fromCharCode(parseInt(hex, 16));
+        i += 6;
+        continue;
+      }
+      out += ESC[n] ?? n;
+      i += 2;
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+
+// Requests about a process or structure the user describes, or edits to the current
+// chart, need no web lookup. Anything that mentions real-world figures still gets one.
+const STRUCTURE_RE =
+  /flow ?chart|flow diagram|work ?flow|process|mind ?map|org(ani[sz]ation(al)?)? chart|sequence diagram|state (machine|diagram)|architecture|uml|\ber diagram|decision tree|swim ?lane|流程|思维导图|脑图|组织架构|架构图|时序图|序列图|状态机|泳道|决策树/i;
+const EDIT_RE =
+  /\b(colou?rs?|red|blue|green|orange|purple|dark|light|font|title|legend|labels?|axis|axes|bigger|smaller|larger|sort|donut|pie|bar|line|stack(ed)?|horizontal|vertical|rename|translate|remove|hide|smooth|gradient|thicker|thinner)\b|颜色|改成|换成|变成|改为|调成|字体|标题|图例|标签|坐标轴|排序|删除|去掉|隐藏|显示|翻译|横向|纵向|堆叠|饼图|柱状图|折线图|环形|大一点|小一点|加粗|平滑|渐变/i;
+const REAL_DATA_RE =
+  /\b(latest|current|today|recent|real|actual|statistics|population|gdp|prices?|stocks?|market (share|cap)|revenue|sales|ranking|top \d+|19\d\d|20\d\d)\b|最新|今年|去年|近\d+年|实时|真实|统计|人口|股价|价格|市值|营收|收入|销量|销售额|排名|排行|前\d+|19\d\d|20\d\d/i;
+
+/** Whether the data step (Google Search) is worth a round trip for this request. */
+export function needsResearch(text: string, hasCurrentChart: boolean): boolean {
+  if (REAL_DATA_RE.test(text)) return true;
+  if (STRUCTURE_RE.test(text)) return false;
+  if (hasCurrentChart && EDIT_RE.test(text)) return false;
+  return true;
+}
+
 const MAX_HISTORY = 20;
 const MAX_REPAIRS = 2;
 
@@ -50,6 +132,8 @@ export type GenerateChartParams = {
   useWebSearch?: boolean;
   /** Called as the pipeline moves between stages (for progress UI). */
   onProgress?: (stage: GenerationStage) => void;
+  /** Called with the reply text as it streams in (first attempt only). */
+  onMessageText?: (text: string) => void;
   /** Renders the chart off-screen and returns an error message if it fails. */
   validate?: (spec: ChartSpec) => Promise<string | null>;
 };
@@ -153,6 +237,7 @@ export async function generateChart({
   attachedData,
   useWebSearch = true,
   onProgress,
+  onMessageText,
   validate,
 }: GenerateChartParams): Promise<GenerateChartResult> {
   try {
@@ -164,7 +249,7 @@ export async function generateChart({
     let data: string | null = null;
     if (attachedData) {
       data = attachedData;
-    } else {
+    } else if (needsResearch(text, !!current)) {
       onProgress?.("research");
       const dataResponse = await generateWithFallback(ai, {
         contents: [...historyContents, { role: "user", parts: [{ text: buildDataPrompt(text) }] }],
@@ -184,10 +269,17 @@ export async function generateChart({
 
     let result: GenerateChartResult | null = null;
     for (let attempt = 0; attempt <= MAX_REPAIRS; attempt++) {
-      const response = await generateWithFallback(ai, { contents, config });
-      const resultText = response.text;
+      let shown = "";
+      const { text: resultText, last } = await streamWithFallback(ai, { contents, config }, (sofar) => {
+        if (attempt > 0 || !onMessageText) return;
+        const msg = partialJsonString(sofar, "message");
+        if (msg && msg !== shown) {
+          shown = msg;
+          onMessageText(msg);
+        }
+      });
       if (!resultText) {
-        const reason = response.promptFeedback?.blockReason || response.candidates?.[0]?.finishReason;
+        const reason = last?.promptFeedback?.blockReason || last?.candidates?.[0]?.finishReason;
         throw new Error(`No response from Gemini${reason ? ` (${reason})` : ""}. Please try again.`);
       }
       const candidate = toResult(parseModelJson(resultText));

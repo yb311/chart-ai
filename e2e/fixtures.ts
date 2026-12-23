@@ -33,8 +33,15 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
-function geminiBody(text: string) {
-  return JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason: "STOP" }] });
+function geminiChunk(text: string, done = true) {
+  return JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text }] }, ...(done ? { finishReason: "STOP" } : {}) }] });
+}
+
+/** A streamGenerateContent reply: server-sent events, one small text chunk each. */
+function geminiStream(text: string, chunkSize = 24) {
+  const parts: string[] = [];
+  for (let i = 0; i < text.length; i += chunkSize) parts.push(text.slice(i, i + chunkSize));
+  return parts.map((p, i) => `data: ${geminiChunk(p, i === parts.length - 1)}\r\n\r\n`).join("");
 }
 
 /**
@@ -50,7 +57,11 @@ export async function mockGemini(page: Page, replies: ChartReply[]) {
     let text = "NO_NEW_DATA_NEEDED";
     if (isChart) text = JSON.stringify(replies[Math.min(calls.chart++, replies.length - 1)]);
     else calls.data++;
-    await route.fulfill({ status: 200, contentType: "application/json", body: geminiBody(text) });
+    if (route.request().url().includes(":streamGenerateContent")) {
+      await route.fulfill({ status: 200, contentType: "text/event-stream", body: geminiStream(text) });
+    } else {
+      await route.fulfill({ status: 200, contentType: "application/json", body: geminiChunk(text) });
+    }
   });
   return calls;
 }

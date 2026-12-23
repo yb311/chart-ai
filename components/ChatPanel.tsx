@@ -23,6 +23,8 @@ interface ChatPanelProps {
   messages: Message[];
   isLoading: boolean;
   loadingStage?: GenerationStage | null;
+  /** The AI's reply as it streams in, shown before the chart is ready. */
+  streamingText?: string | null;
   onSendMessage: (text: string, options?: SendMessageOptions) => void;
   onRollback: (messageId: string) => void;
   onClear: () => void;
@@ -35,6 +37,7 @@ export default function ChatPanel({
   messages,
   isLoading,
   loadingStage,
+  streamingText,
   onSendMessage,
   onRollback,
   onClear,
@@ -60,7 +63,7 @@ export default function ChatPanel({
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, isLoading]);
+  }, [messages, isLoading, streamingText]);
 
   useEffect(() => {
     if (!showUploadModal) return;
@@ -219,9 +222,23 @@ export default function ChatPanel({
               <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center shrink-0 mt-1 shadow-md shadow-primary/20">
                 <Bot size={18} className="text-white" />
               </div>
-              <div className="flex flex-col gap-1 items-start">
+              <div className="flex flex-col gap-1 items-start max-w-[85%]">
                 <span className="text-xs font-semibold text-stone-800 dark:text-stone-200 ml-1 mb-0.5">ChartAI</span>
-                <div className="px-4 py-3 bg-white dark:bg-surface-dark border border-stone-200 dark:border-border-dark rounded-2xl rounded-tl-sm shadow-sm flex items-center gap-1.5">
+                {streamingText && (
+                  <div
+                    data-testid="streaming-reply"
+                    className={`px-4 py-2.5 text-[15px] leading-relaxed prose prose-sm max-w-none bg-white dark:bg-surface-dark border border-stone-200 dark:border-border-dark text-stone-800 dark:text-stone-200 rounded-2xl rounded-tl-sm shadow-sm prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0 ${isDark ? "prose-invert" : ""}`}
+                  >
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{streamingText}</ReactMarkdown>
+                  </div>
+                )}
+                <div
+                  className={
+                    streamingText
+                      ? "px-1 py-1 flex items-center gap-1.5"
+                      : "px-4 py-3 bg-white dark:bg-surface-dark border border-stone-200 dark:border-border-dark rounded-2xl rounded-tl-sm shadow-sm flex items-center gap-1.5"
+                  }
+                >
                   <div className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
                   <div className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
                   <div className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />

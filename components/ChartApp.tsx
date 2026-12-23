@@ -9,7 +9,8 @@ import { getApiKey, useHasApiKey } from "@/lib/apiKeyStorage";
 import { useTheme } from "next-themes";
 import { generateChart, type GenerationStage } from "@/lib/gemini";
 import { validateChart } from "@/lib/sandboxClient";
-import type { ChartOption, Message } from "@/lib/types";
+import { decodeShare, sharedChartInLocation } from "@/lib/share";
+import type { ChartOption, ChartSpec, Message } from "@/lib/types";
 
 const HAS_ENTERED_KEY = "chartai_has_entered_editor";
 const MESSAGES_KEY = "chartai_messages";
@@ -54,6 +55,7 @@ export default function ChartApp() {
   const [currentOption, setCurrentOption] = useState<ChartOption>(loadOption);
   const [isLoading, setIsLoading] = useState(false);
   const [stage, setStage] = useState<GenerationStage | null>(null);
+  const [streamingText, setStreamingText] = useState<string | null>(null);
   const { resolvedTheme } = useTheme();
   const [hasEnteredEditor, setHasEnteredEditor] = useState(
     () =>
@@ -71,6 +73,41 @@ export default function ChartApp() {
   useEffect(() => {
     if (hasEnteredEditor) persist(HAS_ENTERED_KEY, "1");
   }, [hasEnteredEditor]);
+
+  // Open a chart shared by link (#c=...). It joins the conversation as a new message,
+  // is added to Saved charts, and the fragment is removed so a reload keeps local state.
+  useEffect(() => {
+    const encoded = sharedChartInLocation();
+    if (!encoded) return;
+    let cancelled = false;
+    decodeShare(encoded).then((spec) => {
+      if (cancelled) return;
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      requestIdRef.current++;
+      setIsLoading(false);
+      setStage(null);
+      setStreamingText(null);
+      setHasEnteredEditor(true);
+      if (!spec) {
+        setMessages((prev) => [
+          ...prev,
+          { id: uuidv4(), role: "ai", text: "This share link is incomplete or damaged, so the chart couldn't be opened." },
+        ]);
+        return;
+      }
+      const title = spec.title || "Untitled chart";
+      setMessages((prev) => [...prev, { id: uuidv4(), role: "ai", text: `Opened a shared chart: **${title}**`, chartOption: spec }]);
+      setCurrentOption(spec);
+      try {
+        saveChart(JSON.stringify(spec), title);
+      } catch (e) {
+        console.warn("Failed to save chart", e);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSendMessage = async (text: string, options?: SendMessageOptions) => {
     const attachedData = options?.attachedData?.trim() || undefined;
@@ -98,6 +135,9 @@ export default function ChartApp() {
         attachedData,
         onProgress: (s) => {
           if (requestId === requestIdRef.current) setStage(s);
+        },
+        onMessageText: (t) => {
+          if (requestId === requestIdRef.current) setStreamingText(t);
         },
         validate: async (spec) => {
           const result = await validateChart(spec, resolvedTheme === "dark" ? "dark" : "light");
@@ -131,6 +171,7 @@ export default function ChartApp() {
       if (requestId === requestIdRef.current) {
         setIsLoading(false);
         setStage(null);
+        setStreamingText(null);
       }
     }
   };
@@ -141,6 +182,7 @@ export default function ChartApp() {
     requestIdRef.current++;
     setIsLoading(false);
     setStage(null);
+    setStreamingText(null);
     const newMessages = messages.slice(0, index + 1);
     setMessages(newMessages);
 
@@ -159,12 +201,28 @@ export default function ChartApp() {
     requestIdRef.current++;
     setIsLoading(false);
     setStage(null);
+    setStreamingText(null);
     setMessages([]);
     setCurrentOption(null);
   };
 
   const handleSelectChart = (option: string) => {
     setCurrentOption(option);
+  };
+
+  /** A chart edited by hand in the data view replaces the current chart (and the message that made it). */
+  const handleEditChart = (spec: ChartSpec) => {
+    setCurrentOption(spec);
+    setMessages((prev) => {
+      for (let i = prev.length - 1; i >= 0; i--) {
+        if (prev[i].chartOption) {
+          const next = prev.slice();
+          next[i] = { ...prev[i], chartOption: spec };
+          return next;
+        }
+      }
+      return prev;
+    });
   };
 
   const showLanding = messages.length === 0 && !hasEnteredEditor;
@@ -177,6 +235,8 @@ export default function ChartApp() {
       currentOption={currentOption}
       isLoading={isLoading}
       loadingStage={stage}
+      streamingText={streamingText}
+      onEditChart={handleEditChart}
       onSendMessage={handleSendMessage}
       onRollback={handleRollback}
       onClear={handleClear}

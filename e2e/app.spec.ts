@@ -148,3 +148,103 @@ test("falls back to the CDN when a self-hosted library is missing", async ({ pag
   await expect(frame.locator("canvas").first()).toBeAttached();
   expect(cdnHits).toBeGreaterThanOrEqual(1);
 });
+
+test("streams the reply text while the chart is generated", async ({ page }) => {
+  const long: ChartReply = { ...bar, message: "Here is a bar chart of quarterly sales. " + "Q3 grew fastest. ".repeat(20) };
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  await mockGemini(page, [long]);
+  // Hold the off-screen check so the streamed text can be seen before the chart is final.
+  await page.route("**/sandbox/renderers/echarts.js", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await openEditor(page);
+  await sendPrompt(page, "Sales growth Q3");
+  await expect(page.getByTestId("streaming-reply")).toContainText("Here is a bar chart of quarterly sales.");
+  release();
+  await expect(page.getByTestId("streaming-reply")).toHaveCount(0);
+  await expect(page.getByText("Q3 grew fastest.", { exact: false })).toBeVisible();
+});
+
+test("skips the web search for diagrams and edits of the current chart", async ({ page }) => {
+  const calls = await mockGemini(page, [flow, bar]);
+  await openEditor(page);
+  await sendPrompt(page, "signup flowchart");
+  await expectRendered(page);
+  expect(calls.data).toBe(0);
+  await sendPrompt(page, "make the colours darker and add a legend");
+  await expect(page.locator("h1")).toHaveText("Sales growth Q3");
+  expect(calls.data).toBe(0);
+  await sendPrompt(page, "population of the 5 largest countries in 2024");
+  await expect.poll(() => calls.data).toBe(1);
+});
+
+test("edits the chart data by hand and redraws it", async ({ page }) => {
+  await openEditor(page, { renderer: "table", code: JSON.stringify({ title: "Scores", columns: [{ title: "Name", field: "n" }], data: [{ n: "Ann" }] }) });
+  await expectRendered(page);
+  await page.getByRole("button", { name: "Edit data" }).click();
+  const editor = page.getByLabel("Chart data");
+  await expect(editor).toHaveValue(/"Ann"/);
+
+  await editor.fill("{ not json");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText(/^Invalid JSON:/)).toBeVisible();
+
+  await editor.fill(JSON.stringify({ title: "Edited scores", columns: [{ title: "Name", field: "n" }], data: [{ n: "Bob" }] }));
+  await editor.press("ControlOrMeta+Enter");
+  const frame = await expectRendered(page);
+  await expect(page.locator("h1")).toHaveText("Edited scores");
+  await expect(frame.getByText("Bob")).toBeVisible();
+
+  // The edit survives a reload.
+  await page.reload();
+  await expect(page.locator("h1")).toHaveText("Edited scores");
+});
+
+test("share link opens the chart for someone without an API key", async ({ page, context, browser, baseURL }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openEditor(page, { renderer: "sequence", code: JSON.stringify({ title: "Ping", steps: [{ from: "a", to: "b", text: "ping" }] }) });
+  await expectRendered(page);
+  await page.getByRole("button", { name: "Share chart" }).click();
+  await expect(page.getByRole("status")).toContainText("Link copied");
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  expect(url).toMatch(/\/#c=1\.[\w-]+$/);
+
+  // A fresh browser with no key and no history.
+  const other = await browser.newContext({ baseURL });
+  await other.route("**/*", (r) => (new URL(r.request().url()).host === new URL(baseURL!).host ? r.continue() : r.abort()));
+  const viewer = await other.newPage();
+  await viewer.goto(url);
+  await expect(viewer.locator("h1")).toHaveText("Ping");
+  await expect(viewer.getByText("Opened a shared chart")).toBeVisible();
+  const frame = await expectRendered(viewer);
+  await expect(frame.locator(".chartai-seq-msg")).toHaveCount(1);
+  expect(new URL(viewer.url()).hash).toBe(""); // fragment removed after import
+  await viewer.getByRole("button", { name: "Saved Charts" }).first().click();
+  await expect(viewer.getByText("Ping").first()).toBeVisible();
+  await other.close();
+});
+
+test("a damaged share link shows a message instead of a broken chart", async ({ page }) => {
+  await page.goto("/#c=1.not-a-real-chart");
+  await expect(page.getByText("This share link is incomplete or damaged")).toBeVisible();
+});
+
+test("shared charts cannot send data out of the sandbox", async ({ page }) => {
+  const hits: string[] = [];
+  await page.route("https://example.com/**", (r) => {
+    hits.push(r.request().url());
+    return r.fulfill({ status: 200, body: "" });
+  });
+  await openEditor(page, {
+    renderer: "html",
+    code: `<h2>x</h2><script>
+      fetch('https://example.com/fetch').catch(() => {});
+      new Image().src = 'https://example.com/img';
+    </script>`,
+  });
+  await expectRendered(page);
+  await page.waitForTimeout(500);
+  expect(hits).toEqual([]);
+});
