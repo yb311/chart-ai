@@ -1,6 +1,7 @@
 {
   "name": "chart-ai",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "vendor": "node scripts/vendor.mjs",

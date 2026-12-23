@@ -305,6 +305,17 @@ export default function SettingsPanel() {
               </div>
             </div>
           </section>
+
+          <p className="text-xs leading-relaxed text-stone-400 dark:text-stone-500 px-1">
+            ChartAI is open source under the MIT license. Map data:{" "}
+            <a className="underline hover:text-primary" href="https://github.com/chfw/echarts-countries-js" target="_blank" rel="noopener noreferrer">
+              echarts-countries-js
+            </a>{" "}
+            (ODbL), Natural Earth.{" "}
+            <a className="underline hover:text-primary" href="https://github.com/yb311/chart-ai/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">
+              Third-party licenses
+            </a>
+          </p>
         </div>
       </div>
     </div>

@@ -87,7 +87,7 @@ When modifying an existing chart, keep its renderer unless the user asks for a d
 - The visual MUST be drawn by one of these approved libraries, which the app serves itself. Load them with exactly these relative paths (no other URLs or CDNs):
   - Chart.js 4: <script src="./vendor/chart.js@4.6.3/chart.umd.min.js"></script> (KPI sparklines, small multiples)
   - chartjs-chart-venn: <script src="./vendor/chartjs-chart-venn@4.3.7/index.umd.min.js"></script> after Chart.js (Venn / Euler diagrams)
-  - Leaflet 1.9: <link rel="stylesheet" href="./vendor/leaflet@1.9.4/leaflet.css"> + <script src="./vendor/leaflet@1.9.4/leaflet.js"></script> (street maps with markers or routes; OpenStreetMap tiles)
+  - Leaflet 1.9: <link rel="stylesheet" href="./vendor/leaflet@1.9.4/leaflet.css"> + <script src="./vendor/leaflet@1.9.4/leaflet.js"></script> (street maps with markers or routes; OpenStreetMap tiles — keep the tile layer's attribution: '&copy; OpenStreetMap contributors')
   - three.js: <script type="module"> import * as THREE from 'three'; import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; </script> (3D scenes)
   - ECharts 6: <script src="./vendor/echarts@6.1.0/echarts.min.js"></script>
 - Do NOT draw charts, timelines or diagrams out of plain <div>s, CSS or hand-written SVG. HTML/CSS is only for layout around library-drawn visuals (headings, KPI numbers, captions).

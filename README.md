@@ -64,3 +64,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs lint, type-check, build and the
 - AI-generated chart code runs inside an iframe without `allow-same-origin`, so it cannot access the app's storage or API key.
 - The app serves the sandbox's chart libraries and map data itself (`public/sandbox/vendor`, versioned folders cached as immutable). jsDelivr is only a fallback if a local file fails to load. To upgrade a library, bump it in `package.json` and update its version in `public/sandbox/runtime.js` (and `lib/prompts.ts` / `public/sandbox/index.html` for the free-form libraries); the build fails if a referenced file is missing.
 - Calls to the Gemini API go straight from the browser to Google, so users need to be able to reach `generativelanguage.googleapis.com`.
+
+## License
+
+[MIT](LICENSE). Third-party libraries and map data served by the app keep their own licenses — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). World and country map data: [echarts-countries-js](https://github.com/chfw/echarts-countries-js) (ODbL), based on Natural Earth.
