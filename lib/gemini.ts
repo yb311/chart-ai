@@ -1,6 +1,6 @@
 import { GoogleGenAI, type Content, type GenerateContentParameters } from "@google/genai";
 import type { ChartOption, ChartSpec, Message, RendererType } from "@/lib/types";
-import { RENDERERS } from "@/lib/types";
+import { JSON_RENDERERS, RENDERERS } from "@/lib/types";
 import { normalizeChart } from "@/lib/chartSpec";
 import { NO_NEW_DATA, buildChartPrompt, buildDataPrompt, buildRepairPrompt } from "@/lib/prompts";
 
@@ -114,7 +114,7 @@ function toResult(parsed: Record<string, unknown>): GenerateChartResult {
   codeStr =
     renderer === "html"
       ? stripCodeFence(codeStr, "html")
-      : stripCodeFence(codeStr, renderer === "diagram" || renderer === "table" || renderer === "timeline" ? "json" : "javascript|js");
+      : stripCodeFence(codeStr, JSON_RENDERERS.has(renderer) ? "json" : "javascript|js");
 
   const title = typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim() : undefined;
   const message =

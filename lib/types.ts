@@ -1,6 +1,35 @@
-export type RendererType = "echarts" | "plotly" | "diagram" | "table" | "timeline" | "html";
+export type RendererType =
+  | "echarts"
+  | "plotly"
+  | "diagram"
+  | "table"
+  | "timeline"
+  | "dashboard"
+  | "venn"
+  | "sequence"
+  | "html";
 
-export const RENDERERS: RendererType[] = ["echarts", "plotly", "diagram", "table", "timeline", "html"];
+export const RENDERERS: RendererType[] = [
+  "echarts",
+  "plotly",
+  "diagram",
+  "table",
+  "timeline",
+  "dashboard",
+  "venn",
+  "sequence",
+  "html",
+];
+
+/** Template renderers whose "code" is a JSON spec rather than JavaScript / HTML. */
+export const JSON_RENDERERS: ReadonlySet<RendererType> = new Set<RendererType>([
+  "diagram",
+  "table",
+  "timeline",
+  "dashboard",
+  "venn",
+  "sequence",
+]);
 
 /** A chart produced by the AI: which renderer draws it, and its code / JSON spec. */
 export type ChartSpec = {

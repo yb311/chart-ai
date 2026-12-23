@@ -94,6 +94,60 @@ const echarts = (code: string): Spec => ({ renderer: "echarts", code });
 const map = (name: string, data = "[]") =>
   echarts(`const option = { title: { text: '${name}' }, visualMap: { min: 0, max: 100 }, series: [{ type: 'map', map: '${name}', data: ${data} }] };`);
 
+const dashboard = {
+  title: "SaaS metrics",
+  subtitle: "Q3 2025 vs Q2",
+  cards: [
+    { label: "MRR", value: 1284000, format: "currency", currency: "USD", change: 12.4, changeLabel: "vs Q2", trend: [820, 910, 1010, 1150, 1284], target: 1500000 },
+    { label: "Active users", value: 48210, change: 5.1, trend: [40, 42, 44, 46, 48] },
+    { label: "Churn", value: 2.3, format: "percent", change: -0.4, invert: true },
+    { label: "Latency p95", value: 182, unit: "ms", change: 8, invert: true },
+  ],
+  charts: [
+    { title: "Revenue by region", type: "bar", labels: ["Jul", "Aug", "Sep"], series: [{ name: "EU", data: [10, 12, 14] }, { name: "US", data: [20, 21, 25] }], span: 2 },
+    { title: "Plan mix", type: "donut", labels: ["Free", "Pro", "Team"], series: [{ name: "Plans", data: [60, 30, 10] }] },
+  ],
+};
+
+const venn = {
+  title: "Developer skills",
+  sets: [{ label: "Python", size: 120 }, { label: "SQL", size: 90 }, { label: "JavaScript", size: 100 }],
+  intersections: [
+    { sets: ["Python", "SQL"], size: 40 },
+    { sets: ["Python", "JavaScript"], size: 30 },
+    { sets: ["SQL", "JavaScript"], size: 25 },
+    { sets: ["Python", "SQL", "JavaScript"], size: 10 },
+  ],
+};
+
+const sequence = {
+  title: "Login flow",
+  participants: [
+    { id: "user", label: "User", kind: "actor" },
+    { id: "app", label: "Web App" },
+    { id: "auth", label: "Auth Service" },
+    { id: "db", label: "Database", kind: "database" },
+  ],
+  steps: [
+    { from: "user", to: "app", text: "Submit email and password" },
+    { from: "app", to: "auth", text: "POST /login" },
+    { from: "auth", to: "db", text: "Find user by email" },
+    { from: "db", to: "auth", text: "User record", type: "reply" },
+    { note: "bcrypt compare", over: ["auth"] },
+    {
+      group: "alt",
+      label: "password correct",
+      steps: [
+        { from: "auth", to: "auth", text: "Sign JWT" },
+        { from: "auth", to: "app", text: "200 + token", type: "reply" },
+      ],
+      else: [{ label: "wrong password", steps: [{ from: "auth", to: "app", text: "401 Unauthorized", type: "reply" }] }],
+    },
+    { group: "loop", label: "every 5 min", steps: [{ from: "app", to: "auth", text: "Refresh token", type: "async" }] },
+    { from: "app", to: "user", text: "Show dashboard", type: "reply" },
+  ],
+};
+
 const cases: { name: string; spec: Spec; expectSelector: string; min?: number }[] = [
   {
     name: "echarts line",
@@ -129,6 +183,10 @@ const cases: { name: string; spec: Spec; expectSelector: string; min?: number }[
   { name: "table", spec: { renderer: "table", code: JSON.stringify(table) }, expectSelector: ".tabulator-row", min: 3 },
   { name: "timeline", spec: { renderer: "timeline", code: JSON.stringify(timeline) }, expectSelector: ".vis-item.vis-box", min: 3 },
   { name: "gantt", spec: { renderer: "timeline", code: JSON.stringify(gantt) }, expectSelector: ".vis-item.vis-range", min: 2 },
+  { name: "KPI dashboard", spec: { renderer: "dashboard", code: JSON.stringify(dashboard) }, expectSelector: ".chartai-dash-card", min: 4 },
+  { name: "venn (inclusive sizes)", spec: { renderer: "venn", code: JSON.stringify(venn) }, expectSelector: "canvas" },
+  { name: "venn (members)", spec: { renderer: "venn", code: JSON.stringify({ title: "Sports", sets: [{ label: "Soccer", values: ["a", "b", "c"] }, { label: "Tennis", values: ["b", "c", "d"] }] }) }, expectSelector: "canvas" },
+  { name: "sequence diagram", spec: { renderer: "sequence", code: JSON.stringify(sequence) }, expectSelector: ".chartai-seq-msg", min: 9 },
   {
     name: "html + Chart.js",
     spec: {
@@ -217,4 +275,60 @@ test.describe("timeline language", () => {
     expect(axis).toMatch(/Jan|Feb|Mar/);
     expect(axis).not.toMatch(/[а-яіїє]/i); // no Ukrainian / Cyrillic fallback
   });
+});
+
+test("dashboard formats values and colours changes", async ({ page }) => {
+  await openEditor(page, { renderer: "dashboard", code: JSON.stringify(dashboard) });
+  const frame = await expectRendered(page);
+  const values = await frame.locator(".chartai-dash-value").allTextContents();
+  expect(values[0]).toBe("$1.3M");
+  expect(values[1]).toBe("48,210");
+  expect(values[2]).toBe("2.3%");
+  // Churn went down and lower is better → green; latency went up and lower is better → red.
+  const churn = await frame.locator(".chartai-dash-change").nth(2).evaluate((e) => getComputedStyle(e).color);
+  const latency = await frame.locator(".chartai-dash-change").nth(3).evaluate((e) => getComputedStyle(e).color);
+  expect(churn).toBe("rgb(22, 163, 74)");
+  expect(latency).toBe("rgb(220, 38, 38)");
+  await expect(frame.locator(".chartai-dash-spark canvas")).toHaveCount(2);
+  await expect(frame.locator(".chartai-dash-chart canvas")).toHaveCount(2);
+});
+
+test("venn turns inclusive sizes into exclusive regions", async ({ page }) => {
+  await openEditor(page, { renderer: "venn", code: JSON.stringify(venn) });
+  const frame = await expectRendered(page);
+  const regions = await frame.locator("canvas").evaluate((c) => {
+    const chart = (window as unknown as { Chart: { getChart(c: Element): { data: { datasets: { data: { sets: string[]; value: number }[] }[] } } } }).Chart.getChart(c);
+    return Object.fromEntries(chart.data.datasets[0].data.map((d) => [d.sets.join("&"), d.value]));
+  });
+  expect(regions).toEqual({
+    Python: 60, // 120 − 40 − 30 + 10
+    SQL: 35, // 90 − 40 − 25 + 10
+    JavaScript: 55, // 100 − 30 − 25 + 10
+    "Python&SQL": 30,
+    "Python&JavaScript": 20,
+    "SQL&JavaScript": 15,
+    "Python&SQL&JavaScript": 10,
+  });
+});
+
+test("sequence diagram: frames, notes, numbering and focus", async ({ page }) => {
+  await openEditor(page, { renderer: "sequence", code: JSON.stringify(sequence) });
+  const frame = await expectRendered(page);
+  await expect(frame.locator(".chartai-seq-actor")).toHaveCount(4);
+  await expect(frame.locator(".chartai-seq-frame")).toHaveCount(2);
+  await expect(frame.locator(".chartai-seq-divider")).toContainText("wrong password");
+  await expect(frame.locator(".chartai-seq-note")).toHaveText("bcrypt compare");
+  await expect(frame.locator(".chartai-seq-msg-label").first()).toHaveText("1. Submit email and password");
+  await expect(frame.locator(".chartai-seq-self")).toHaveCount(1);
+  // Clicking a participant dims messages that don't involve it.
+  await frame.locator(".chartai-seq-actor", { hasText: "Database" }).click();
+  await expect(frame.locator(".chartai-seq-msg:not(.is-dim)")).toHaveCount(2);
+});
+
+test("sequence diagram reports a clear error for bad steps", async ({ page }) => {
+  await openEditor(page, { renderer: "sequence", code: JSON.stringify({ steps: [{ from: "a", text: "hi" }] }) });
+  await page.waitForSelector('iframe[title="Chart preview"]', { state: "attached" });
+  await expect(page.getByLabel("Rendering chart")).toHaveCount(0, { timeout: 30_000 });
+  const frame = page.frameLocator('iframe[title="Chart preview"]');
+  await expect(frame.locator("#chart-error")).toContainText('step 1 is missing "from" or "to"');
 });

@@ -1,4 +1,4 @@
-import { RENDERERS, type ChartOption, type ChartSpec, type RendererType } from "@/lib/types";
+import { JSON_RENDERERS, RENDERERS, type ChartOption, type ChartSpec, type RendererType } from "@/lib/types";
 
 function isSpec(v: unknown): v is ChartSpec {
   return (
@@ -29,7 +29,7 @@ export function normalizeChart(option: ChartOption | undefined): ChartSpec | nul
 
 /** Code to show in the "Raw Data" view (JSON specs pretty-printed). */
 export function displayCode(spec: ChartSpec): string {
-  if (spec.renderer === "diagram" || spec.renderer === "table" || spec.renderer === "timeline") {
+  if (JSON_RENDERERS.has(spec.renderer)) {
     try {
       return JSON.stringify(JSON.parse(spec.code), null, 2);
     } catch {

@@ -20,7 +20,10 @@ The model first picks the renderer that fits the request, then writes the chart 
 | `diagram` | Cytoscape.js + ELK auto-layout | Flowcharts, org charts, mind maps, trees, networks (JSON spec: nodes + edges, no manual coordinates) |
 | `table` | Tabulator | Sortable, searchable data tables with formatted columns |
 | `timeline` | vis-timeline | Timelines, roadmaps, project schedules and Gantt charts (JSON spec: events / tasks with dates) |
-| `html` | An approved library (Chart.js, Leaflet, three.js, …) | Last resort for what the templates can't express (Venn diagrams, KPI dashboards, street maps, 3D scenes) |
+| `dashboard` | ECharts sparklines and small charts | KPI dashboards: metric cards with change, targets and trends (JSON spec) |
+| `venn` | Chart.js + chartjs-chart-venn | Venn / Euler diagrams for 2–5 sets (JSON spec: members, or set and overlap sizes) |
+| `sequence` | Built-in DOM layout | Sequence diagrams: calls between systems, with replies, notes and loop / alt frames (JSON spec) |
+| `html` | An approved library (Chart.js, Leaflet, three.js, …) | Last resort for what the templates can't express (street maps, 3D scenes) |
 
 Every generated chart is rendered off-screen first. If it throws, the error goes back to the model and it fixes its own code (up to 2 rounds) before you see it. Libraries are pinned in `public/sandbox/runtime.js`.
 

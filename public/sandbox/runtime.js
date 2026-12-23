@@ -37,7 +37,9 @@
     tabulatorCss: lib('tabulator-tables@6.7.1', 'tabulator_simple.min.css', 'dist/css/tabulator_simple.min.css'),
     visTimeline: lib('vis-timeline@8.6.0', 'vis-timeline-graph2d.min.js', 'standalone/umd/vis-timeline-graph2d.min.js'),
     visTimelineCss: lib('vis-timeline@8.6.0', 'vis-timeline-graph2d.min.css', 'styles/vis-timeline-graph2d.min.css'),
-    htmlToImage: lib('html-to-image@1.11.13', 'html-to-image.js', 'dist/html-to-image.js')
+    htmlToImage: lib('html-to-image@1.11.13', 'html-to-image.js', 'dist/html-to-image.js'),
+    chartjs: lib('chart.js@4.6.3', 'chart.umd.min.js', 'dist/chart.umd.min.js'),
+    chartjsVenn: lib('chartjs-chart-venn@4.3.7', 'index.umd.min.js', 'build/index.umd.min.js')
   };
 
 
@@ -48,6 +50,9 @@
     diagram: [['cytoscape', 'elk'], ['cytoscapeElk']],
     table: [['tabulatorCss', 'tabulator', 'htmlToImage']],
     timeline: [['visTimelineCss', 'visTimeline', 'htmlToImage']],
+    dashboard: [['echarts', 'htmlToImage']],
+    venn: [['chartjs'], ['chartjsVenn']],
+    sequence: [['htmlToImage']],
     html: [['htmlToImage']]
   };
 

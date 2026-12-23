@@ -1,4 +1,4 @@
-import type { ChartSpec } from "@/lib/types";
+import { RENDERERS, type ChartSpec } from "@/lib/types";
 
 export const NO_NEW_DATA = "NO_NEW_DATA_NEEDED";
 
@@ -21,9 +21,12 @@ Pick the renderer that gives the best INTERACTIVE result. Avoid hand-written SVG
 | "diagram" | flowcharts, process / workflow diagrams, decision trees, org charts, mind maps, hierarchies, state machines, system architecture, dependency / relationship networks, ER-like entity maps | JSON spec (see below) — layout is automatic |
 | "table" | when the user asks for a table, a ranking or a detailed comparison of many fields | JSON spec (see below) |
 | "timeline" | timelines, chronologies, histories, milestones, roadmaps, project schedules, Gantt charts | JSON spec (see below) |
-| "html" | ONLY when none of the above fits: Venn/Euler diagrams, KPI dashboards, street/tile maps with markers or routes, 3D scenes | an HTML fragment built on an approved library (see below) |
+| "dashboard" | KPI dashboards, scorecards, metric overviews: headline numbers with change vs. a previous period, sparklines, targets, plus a few small charts | JSON spec (see below) |
+| "venn" | Venn / Euler diagrams: overlaps between 2–5 sets | JSON spec (see below) |
+| "sequence" | sequence diagrams: messages / API calls between systems, services or people in time order (login flows, payment flows, protocols, handshakes) | JSON spec (see below) |
+| "html" | ONLY when none of the above fits: street/tile maps with markers or routes, 3D scenes | an HTML fragment built on an approved library (see below) |
 
-Always prefer a template renderer (the first five). They are themed, interactive and exportable. "html" is a last resort.
+Always prefer a template renderer (everything except "html"). They are themed, interactive and exportable. "html" is a last resort.
 
 When modifying an existing chart, keep its renderer unless the user asks for a different kind of visual.
 
@@ -82,11 +85,52 @@ When modifying an existing chart, keep its renderer unless the user asks for a d
 - kind "gantt": one item per task with "start" and "end"; "groups" are rows (phases / teams / tasks). Without groups every task gets its own row. Use "type": "milestone" for single-day milestones and "progress" for completion.
 - Keep labels short (≤ 6 words; use "description" for detail) and in the user's language. No colours or coordinates.
 
+## "dashboard" spec (JSON)
+{
+  "title": "Short title",
+  "subtitle": "optional period or source, e.g. 'Q3 2025 vs Q2'",
+  "locale": "en",
+  "cards": [{ "label": "Revenue", "value": 1284000, "format": "currency", "currency": "USD", "change": 12.4, "changeLabel": "vs last quarter", "trend": [820, 910, 1010, 1150, 1284], "trendLabels": ["Q3 24", "Q4 24", "Q1 25", "Q2 25", "Q3 25"], "target": 1500000 }],
+  "charts": [{ "title": "Revenue by region", "type": "line" | "area" | "bar" | "pie" | "donut", "labels": ["Jan", "Feb"], "series": [{ "name": "EU", "data": [10, 12] }], "span": 1 | 2 }]
+}
+- 3–8 cards. "value" is a raw number (no units or separators); "format": "number" | "currency" | "percent" (12.5 means 12.5%) | "compact". "unit" adds a suffix such as "ms" or "users".
+- "change" is the % change (signed). Set "invert": true when lower is better (costs, churn, latency) so a decrease shows green.
+- "trend" (optional) draws a sparkline; "target" (optional) draws a progress bar. "charts" is optional (0–4 small charts).
+- Labels in the user's language; "locale" is its BCP 47 tag. No colours.
+
+## "venn" spec (JSON)
+{
+  "title": "Short title",
+  "mode": "venn" | "euler",
+  "sets": [{ "label": "Python", "size": 120 }, { "label": "SQL", "size": 90 }],
+  "intersections": [{ "sets": ["Python", "SQL"], "size": 40 }]
+}
+- Either give each set its members ("values": ["a", "b", ...], no "intersections" needed), or its total "size" plus "intersections" sizes.
+- Sizes are INCLUSIVE: a set's size counts all its items, an intersection's size counts every item in all of those sets (including items also in further sets). The renderer works out the exclusive regions itself.
+- 2–5 sets. "euler" draws circle areas proportional to sizes (2–3 sets); "venn" (default) draws the classic equal-circle layout.
+
+## "sequence" spec (JSON)
+{
+  "title": "Short title",
+  "participants": [{ "id": "user", "label": "User", "kind": "actor" }, { "id": "app", "label": "Web App" }, { "id": "db", "label": "Database", "kind": "database" }],
+  "steps": [
+    { "from": "user", "to": "app", "text": "Submit login form" },
+    { "from": "app", "to": "db", "text": "Find user by email" },
+    { "from": "db", "to": "app", "text": "User record", "type": "reply" },
+    { "note": "Password is checked with bcrypt", "over": ["app"] },
+    { "group": "alt", "label": "password correct", "steps": [{ "from": "app", "to": "user", "text": "Set session cookie", "type": "reply" }],
+      "else": [{ "label": "wrong password", "steps": [{ "from": "app", "to": "user", "text": "Show error", "type": "reply" }] }] }
+  ]
+}
+- Participants are listed left to right in order of appearance; "kind": "actor" | "service" (default) | "database" | "queue" | "external".
+- Message "type": "sync" (solid line, default), "async" (open arrow), "reply" (dashed return). A message to itself (same from/to) is allowed.
+- Groups: "loop", "alt" (with "else" branches), "opt", "par", "critical", "break"; they can nest. Notes go "over" one or two participants.
+- Messages are numbered automatically (set "autonumber": false to turn it off). Keep message text short (≤ 8 words), in the user's language.
+
 ## "html" rules (last resort)
 - Return an HTML fragment (no <html>/<head>/<body>). Include a heading (<h2>) with the title.
 - The visual MUST be drawn by one of these approved libraries, which the app serves itself. Load them with exactly these relative paths (no other URLs or CDNs):
-  - Chart.js 4: <script src="./vendor/chart.js@4.6.3/chart.umd.min.js"></script> (KPI sparklines, small multiples)
-  - chartjs-chart-venn: <script src="./vendor/chartjs-chart-venn@4.3.7/index.umd.min.js"></script> after Chart.js (Venn / Euler diagrams)
+  - Chart.js 4: <script src="./vendor/chart.js@4.6.3/chart.umd.min.js"></script>
   - Leaflet 1.9: <link rel="stylesheet" href="./vendor/leaflet@1.9.4/leaflet.css"> + <script src="./vendor/leaflet@1.9.4/leaflet.js"></script> (street maps with markers or routes; OpenStreetMap tiles — keep the tile layer's attribution: '&copy; OpenStreetMap contributors')
   - three.js: <script type="module"> import * as THREE from 'three'; import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; </script> (3D scenes)
   - ECharts 6: <script src="./vendor/echarts@6.1.0/echarts.min.js"></script>
@@ -113,7 +157,7 @@ ${RENDERER_GUIDE}
 ## Output
 Return ONLY a JSON object with:
 - "message": a short, friendly reply explaining what you made (same language as the user; markdown allowed).
-- "renderer": one of "echarts", "plotly", "diagram", "table", "timeline", "html".
+- "renderer": one of ${RENDERERS.map((r) => `"${r}"`).join(", ")}.
 - "title": a short title for the chart.
 - "code": the code or JSON spec for that renderer, as a string.
 If the request cannot be visualised, set "code" to an empty string and explain why in "message".`;
